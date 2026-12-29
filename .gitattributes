@@ -1,0 +1,2 @@
+# Windows would change the line endings, and then the scripts don't run.
+*.sh text eol=lf

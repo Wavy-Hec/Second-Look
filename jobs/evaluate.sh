@@ -12,6 +12,7 @@
 #SBATCH --time=48:00:00
 
 set -e
-source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
+cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/..}"
+source jobs/env.sh
 
 python -m second_look.vlm.evaluate "$@"

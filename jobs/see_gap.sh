@@ -11,6 +11,7 @@
 #SBATCH --time=00:30:00
 
 set -e
-source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
+cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/..}"
+source jobs/env.sh
 
 python -m second_look.gap_test.see "$@"
