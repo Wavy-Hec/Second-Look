@@ -4,20 +4,30 @@ import pytest
 
 from vlmrl.vlm import replies
 
-SCENE = '{"target_visible": true, "object_blocking": false}'
+VIEW = '{"target_visible": true, "object_blocking": false}'
 
 
 @pytest.mark.parametrize(
     "reply",
     [
-        SCENE,
-        f"```json\n{SCENE}\n```",
-        f"Sure. {SCENE} Let me know if you need more.",
-        SCENE[:-1],  # cut off before the last brace
+        VIEW,
+        f"```json\n{VIEW}\n```",
+        f"Sure. {VIEW} Let me know if you need more.",
+        VIEW[:-1],  # cut off before the last brace
     ],
 )
-def test_reads_a_scene_however_it_is_wrapped(reply):
-    assert replies.read_scene(reply) == {"visible": True, "blocked": False}
+def test_reads_the_view_however_it_is_wrapped(reply):
+    assert replies.read_view(reply) == {"visible": True, "blocked": False}
+
+
+def test_false_in_quotes_still_means_no():
+    reply = '{"target_visible": "false", "object_blocking": "True", "stop": "false"}'
+    assert replies.read_view(reply) == {"visible": False, "blocked": True}
+    assert replies.read_stop(reply) is False
+
+
+def test_what_the_reply_leaves_out_counts_as_no():
+    assert replies.read_view('{"target_visible": true}') == {"visible": True, "blocked": False}
 
 
 @pytest.mark.parametrize("reply", ["", "I can't tell.", '{"other": 1}', "[]"])

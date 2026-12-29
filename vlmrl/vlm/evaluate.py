@@ -1,9 +1,9 @@
-"""Walk the robot to the target in every room while a navigator steers, and score each walk.
+"""Send the robot to the target in every room while a navigator steers, and score each run.
 
-    bash jobs/evaluate.sh --vlm_bits 8 --scenarios chair_01
-    bash jobs/evaluate.sh --predictor straight    # without Qwen, so it needs no GPU
+    bash jobs/evaluate.sh --vlm_bits 8 --rooms chair_01
+    bash jobs/evaluate.sh --navigator straight    # without Qwen, so it needs no GPU
 
-Saves one results.json in --output_dir, and what the robot saw on each walk as a video.
+Saves one results.json in --output_dir, and what the robot saw on each run as a video.
 """
 
 import argparse
@@ -16,68 +16,71 @@ from pathlib import Path
 
 import numpy as np
 
-from vlmrl.go2 import PICTURE, Go2
-from vlmrl.scenes import choose_scenes, load_scene, read_scene
-from vlmrl.vlm.navigators import WALK_SPEED, Goal, make_navigator
+from vlmrl.go2 import DECISION, PICTURE, Go2
+from vlmrl.rooms import choose_rooms, load_room, read_room
+from vlmrl.vlm.navigators import WALK_SPEED, Order, make_navigator
 from vlmrl.vlm.qwen import MODEL, Qwen
 
 REACHED = 1.0  # meters from the middle of the robot to the nearest edge of the target
-STILL = 1.0  # seconds of standing still that end a walk
-THREE_PROMPTS = ["discrete_heading", "direct_stop"]  # options of every ThreePrompts navigator
-NAVIGATOR_OPTIONS = {  # the options each --predictor takes
+STOP_TIME = 1.0  # seconds of saying stop that end a run
+THREE_QUESTIONS = ["turn_words", "ask_stop"]  # options of every navigator that asks three
+OPTIONS = {  # the ones each navigator takes
     "straight": [],
-    "huggingface": [],
-    "history_single": ["history_size"],
-    "twopass": THREE_PROMPTS,
-    "history": [*THREE_PROMPTS, "history_size"],
-    "search": [*THREE_PROMPTS, "history_size", "max_search_steps"],
-    "search_structured": [*THREE_PROMPTS, "max_search_steps", "memoryless", "invalidation"],
+    "one_question": [],
+    "one_question_history": ["history_size"],
+    "three_questions": THREE_QUESTIONS,
+    "three_questions_history": [*THREE_QUESTIONS, "history_size"],
+    "search_pictures": [*THREE_QUESTIONS, "history_size", "max_search_looks"],
+    "search_notes": [*THREE_QUESTIONS, "max_search_looks", "empty_notes", "keep_notes"],
 }
 
 
 def straight_to(target, dog):
-    """The goal of someone who knows where the target is and walks straight at it."""
+    """The order of someone who knows where the target is and walks straight at it."""
     ahead, left = dog.data.body(target).xpos[:2] - dog.position
-    close = dog.distance_to(target) < 0.8 * REACHED
-    return Goal(0.0 if close else WALK_SPEED, np.arctan2(left, ahead), stop=close)
+    close = dog.distance_to(target) <= REACHED
+    return Order(0.0 if close else WALK_SPEED, np.arctan2(left, ahead), stop=close)
 
 
-def walk(name, navigator, time_limit=20, look_every=0.25):
-    """One walk through one room. Returns how it went and the pictures the robot saw.
+def run(room, navigator, time_limit=20, look_every=0.2):
+    """One run in one room. Returns how it went and the pictures the robot saw.
 
-    Without a navigator it walks straight to the target, whatever is in the way.
+    Without a navigator the robot walks straight to the target, whatever is in the way.
     """
-    scene = read_scene(name)
-    target = scene["target_body_name"]
-    dog = Go2(load_scene(name))
+    about = read_room(room)
+    target = about["target_body_name"]
+    dog = Go2(load_room(room))
     if navigator:
-        navigator.start_episode(scene["target_type"].replace("_", " "))
+        navigator.start(about["target_type"].replace("_", " "))
 
-    pictures, seconds, still = [], 0.0, 0.0
-    while seconds < time_limit and still < STILL and not dog.touched and not dog.fell:
+    pictures, stops = [], 0  # stops counts the looks in a row that said stop
+    for _ in range(round(time_limit / look_every)):
         pictures.append(dog.look())
         if navigator:
-            goal = navigator.next_goal(pictures[-1], dog.heading)
+            order = navigator.next_order(pictures[-1], dog.heading)
         else:
-            goal = straight_to(target, dog)
-        dog.walk(goal.speed, goal.heading, look_every)
-        seconds += look_every
-        still = still + look_every if goal.stop else 0.0
+            order = straight_to(target, dog)
+        dog.walk(order.speed, order.heading, look_every)
+        stops = stops + 1 if order.stop else 0
+        if dog.fell or dog.touched or stops * look_every >= STOP_TIME:
+            break
 
     distance = dog.distance_to(target)
     if dog.fell:
         outcome = "fell"
     elif dog.touched:
         outcome = "bumped"
-    elif still < STILL:
+    elif stops * look_every < STOP_TIME:
         outcome = "out of time"
+    elif distance <= REACHED:
+        outcome = "reached"
     else:
-        outcome = "reached" if distance <= REACHED else "stopped too far away"
+        outcome = "stopped too far away"
     result = {
-        **scene,
+        **about,
         "outcome": outcome,
         "distance": round(distance, 3),  # meters to the edge of the target
-        "seconds": round(seconds, 2),
+        "seconds": round(len(pictures) * look_every, 2),
         "touched": sorted(dog.touched),
     }
     return result, pictures
@@ -92,37 +95,42 @@ def save_video(pictures, look_every, path):
 
 def parse_args():
     parser = argparse.ArgumentParser(
-        description="Walk the robot to the target in every room and score each walk.",
-        epilog="* does nothing with huggingface and history_single, which ask one question",
+        description="Send the robot to the target in every room and score each run.",
+        epilog="docs/rules.md explains the navigators and their options.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     add = parser.add_argument
     folder = f"outputs/evaluate_{datetime.now():%Y%m%d_%H%M%S}"
-    add("--scenarios", help="names such as chair_01,couch_03, or every room if left out")
+    add("--rooms", help="names such as chair_01,couch_03, or every room if left out")
     add("--output_dir", type=Path, default=folder, help="for the videos and results.json")
-    add("--time_limit", type=float, default=20, help="seconds for each walk")
-    add("--look_every", type=float, default=0.25, help="seconds between two looks")
+    add("--time_limit", type=float, default=20, help="seconds for each run")
+    add("--look_every", type=float, default=0.2, help="seconds between two looks")
     add("--seed", type=int, default=0, help="for the randomness in Qwen's answers")
     add("--vlm_model", default=MODEL, help="Qwen model from Hugging Face")
     add("--vlm_bits", type=int, default=16, choices=[16, 8, 4], help="fewer bits use less memory")
     add("--vlm_device", help="device that runs Qwen, the last GPU if left out")
-    add("--predictor", default="huggingface", choices=NAVIGATOR_OPTIONS, help="kind of navigator")
-    add("--discrete_heading", action="store_true", help="ask for one of five turns, not a number*")
-    add("--direct_stop", action="store_true", help="ask whether to stop, not for a box*")
-    add("--history_size", type=int, default=4, help="past frames to show, one fewer for search")
-    add("--max_search_steps", type=int, default=30, help="looks before a search gives up")
-    add("--memoryless", action="store_true", help="search_structured: keep the notes empty")
-    add("--no_invalidation", action="store_true", help="search_structured: never take a note back")
-    return parser.parse_args()
+    add("--navigator", default="search_notes", choices=OPTIONS, help="what steers the robot")
+    add("--turn_words", action="store_true", help="three questions: ask for a word, not a number")
+    add("--ask_stop", action="store_true", help="three questions: ask whether to stop, not where")
+    add("--history_size", type=int, default=4, help="history: how many past pictures to show")
+    add("--max_search_looks", type=int, default=30, help="search: looks before it gives up")
+    add("--empty_notes", action="store_true", help="search_notes: tell Qwen there are no notes")
+    add("--keep_notes", action="store_true", help="search_notes: never cross a note out")
+    args = parser.parse_args()
+    decisions = args.look_every / DECISION
+    if abs(decisions - round(decisions)) > 1e-6:
+        parser.error(f"--look_every has to be a multiple of {DECISION}")
+    return args
 
 
 def build_navigator(args):
-    if args.predictor == "straight":
+    """The navigator that --navigator names, with only the options from the table that it takes."""
+    if args.navigator == "straight":
         return None
-    settings = {**vars(args), "invalidation": not args.no_invalidation}
-    options = {name: settings[name] for name in NAVIGATOR_OPTIONS[args.predictor]}
-    qwen = Qwen(args.vlm_device, args.vlm_model, args.vlm_bits)
-    return make_navigator(args.predictor, qwen, **options)
+    options = {name: getattr(args, name) for name in OPTIONS[args.navigator]}
+    return make_navigator(
+        args.navigator, Qwen(args.vlm_device, args.vlm_model, args.vlm_bits), **options
+    )
 
 
 def git_commit():
@@ -134,22 +142,22 @@ def git_commit():
 
 def main():
     args = parse_args()
-    names = choose_scenes(args.scenarios)
+    rooms = choose_rooms(args.rooms)
     navigator = build_navigator(args)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     settings = {**vars(args), "output_dir": str(args.output_dir), "git_commit": git_commit()}
 
     results = {}
-    for number, name in enumerate(names, 1):
+    for number, room in enumerate(rooms, 1):
         try:
             if navigator:  # a room should go the same whichever rooms came before it
                 navigator.qwen.restart_randomness(args.seed)
-            results[name], pictures = walk(name, navigator, args.time_limit, args.look_every)
-            save_video(pictures, args.look_every, args.output_dir / f"{name}.mp4")
+            results[room], pictures = run(room, navigator, args.time_limit, args.look_every)
+            save_video(pictures, args.look_every, args.output_dir / f"{room}.mp4")
         except Exception as error:  # write it down and go on with the next room
             traceback.print_exc()
-            results[name] = {"outcome": "error", "reason": str(error)}
-        print(f"[{number}/{len(names)}] {name}: {results[name]['outcome']}")
+            results[room] = {"outcome": "error", "reason": str(error)}
+        print(f"[{number}/{len(rooms)}] {room}: {results[room]['outcome']}")
         outcomes = Counter(result["outcome"] for result in results.values())
         saved = {"settings": settings, "outcomes": outcomes, "results": results}
         # After every room, so a run that's cut off keeps the ones it finished.

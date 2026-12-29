@@ -10,7 +10,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from vlmrl import go2, scenes
+from vlmrl import go2, rooms
 
 SPEEDS = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]  # m/s, straight ahead
 TURNS = [-60, -40, -20, 0, 20, 40, 60]  # degrees a second, while walking at 0.5 m/s
@@ -25,11 +25,11 @@ def measure(model, policy, speed, turn, seconds=4):
     foot = model.geom("FL_foot").id
     order = np.array([speed, np.radians(turn)])
     for _ in range(50):  # one second to get going
-        dog.decide(order)
+        dog.move(order)
     ahead, turned, heights, feet = 0, 0, [], []
     for _ in range(round(seconds / go2.DECISION)):
         position, heading = dog.position, dog.heading
-        dog.decide(order)
+        dog.move(order)
         ahead += (dog.position - position) @ [np.cos(heading), np.sin(heading)]
         turned += go2.wrap(dog.heading - heading)
         heights.append(dog.data.qpos[2])
@@ -43,7 +43,7 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("outputs/check_walk.png"))
     args = parser.parse_args()
 
-    model = scenes.empty_ground().compile()
+    model = rooms.empty_ground().compile()
     plt.style.use(Path(__file__).with_name("charts.mplstyle"))
     figure, (left, right) = plt.subplots(1, 2, figsize=(11, 4.8))
     left.set(title="Speed", xlabel="asked for, m/s", ylabel="did, m/s")
@@ -51,8 +51,9 @@ def main():
     for axes, orders in ((left, SPEEDS), (right, TURNS)):
         axes.plot(orders, orders, color="#cfcfcf", lw=1.5, ls="--")  # exactly as asked
 
-    # Skip the gray when there's nothing to compare with.
-    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"][-len(args.policies) :]
+    colors = ["C0", "C1"]  # gray, then blue, from charts.mplstyle
+    if len(args.policies) == 1:
+        colors = ["C1"]
     for policy, color in zip(args.policies, colors, strict=True):
         print(f"\n{policy}\nasked for              did                    lowest body  feet lift")
         did = {}

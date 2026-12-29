@@ -2,7 +2,7 @@
 
 import pytest
 
-from vlmrl import scenes
+from vlmrl import rooms
 
 NOTES = """# chair_02
 
@@ -20,22 +20,22 @@ def folder(tmp_path, monkeypatch):
         room.mkdir(parents=True)
         (room / "scenario.md").write_text(NOTES)
     (tmp_path / "scenarios" / "README.md").write_text("Not a room.")
-    monkeypatch.setattr(scenes, "FOLDER", tmp_path)
+    monkeypatch.setattr(rooms, "FOLDER", tmp_path)
 
 
 def test_rooms_come_in_a_fixed_order():
-    assert scenes.scene_names() == ["chair_02", "chair_10", "couch_01", "kitchen_01"]
+    assert rooms.room_names() == ["chair_02", "chair_10", "couch_01", "kitchen_01"]
 
 
 def test_picks_the_rooms_it_is_asked_for():
-    assert scenes.choose_scenes("couch_01, chair_10") == ["chair_10", "couch_01"]
-    assert scenes.choose_scenes(None) == scenes.scene_names()
+    assert rooms.choose_rooms("couch_01, chair_10") == ["chair_10", "couch_01"]
+    assert rooms.choose_rooms(None) == rooms.room_names()
     with pytest.raises(ValueError, match="sofa_01"):
-        scenes.choose_scenes("sofa_01")
+        rooms.choose_rooms("sofa_01")
 
 
 def test_reads_the_target_from_the_notes():
-    assert scenes.read_scene("chair_02") == {
+    assert rooms.read_room("chair_02") == {
         "target_type": "chair",
         "target_body_name": "chair_target",
         "difficulty": "easy",
