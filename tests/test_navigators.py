@@ -23,7 +23,7 @@ PICTURE = np.zeros((8, 8, 3), np.uint8)
 class FakeQwen:
     """Gives one answer with every field in it, and remembers what it was asked.
 
-    Its box and its turn say different things, so the tests can tell which one was used.
+    A test can give it a box and a turn that say different things, to tell which one was used.
     """
 
     def __init__(self, visible=True, blocked=False, turn=0.0, box=(400, 300, 600, 500)):
@@ -61,7 +61,7 @@ def look(navigator, heading_deg=0):
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
 def test_turns_to_where_the_box_is_in_the_picture(kind):
-    # The picture ends 45 degrees to the right, so a box in its middle there is almost that far.
+    # The middle of this box is at 950. The picture's right edge is at 1000, which is 45 degrees.
     order = look(start(kind, FakeQwen(turn=-1, box=FAR_RIGHT)), heading_deg=90)
     assert order.speed == 1.0
     assert np.degrees(order.heading) == pytest.approx(90 - 42, abs=0.1)
@@ -115,31 +115,65 @@ def test_asks_no_question_it_does_not_use(options, questions):
 def test_stops_by_the_question_when_told_to():
     class SaysStop(FakeQwen):
         def sample(self, images, prompt, times):
-            super().sample(images, prompt, times)
-            return (
-                ['{"stop": true}'] * times
-                if '"stop"' in prompt
-                else super().sample(images, prompt, times)
-            )
+            if '"stop"' in prompt:
+                return ['{"stop": true}'] * times
+            return super().sample(images, prompt, times)
 
     assert not look(start("step_by_step", SaysStop())).stop
     assert look(start("step_by_step", SaysStop(), stop_by="question")).stop == "target close"
 
 
-def test_tells_qwen_whether_the_path_is_clear_when_it_asks_for_the_box():
-    clear, blocked = FakeQwen(), FakeQwen(blocked=True)
-    look(start("step_by_step", clear))
-    look(start("step_by_step", blocked))
-    assert "The chair is visible and the path is clear." in clear.asked[1][1]
-    assert "The chair is visible and the path is blocked." in blocked.asked[1][1]
+def test_one_yes_of_three_does_not_stop_the_robot():
+    class OneYes(FakeQwen):
+        def sample(self, images, prompt, times):
+            no = super().sample(images, prompt, times)
+            return ['{"stop": true}', *no[1:]] if '"stop"' in prompt else no
+
+    assert not look(start("step_by_step", OneYes(), stop_by="question")).stop
+
+
+@pytest.mark.parametrize("options", [{"steer_by": "number"}, {"stop_by": "question"}])
+@pytest.mark.parametrize("path", ["clear", "blocked"])
+def test_every_later_question_says_whether_the_path_is_clear(options, path):
+    qwen = FakeQwen(blocked=path == "blocked")
+    look(start("step_by_step", qwen, **options))
+    assert all(f"is {path}." in prompt for _, prompt in qwen.asked[1:])
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
 def test_stops_next_to_the_target(kind):
     order = look(start(kind, FakeQwen(box=CLOSE_BOX)))
     assert order.stop == "target close"
-    assert look(start(kind, FakeQwen(box=CLOSE_BOX, blocked=True))).stop
     assert order.speed == 0
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_stops_next_to_the_target_even_with_something_in_the_way(kind):
+    assert look(start(kind, FakeQwen(box=CLOSE_BOX, blocked=True))).stop == "target close"
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_close_starts_at_the_lowest_fifth_of_the_picture(kind):
+    assert look(start(kind, FakeQwen(box=(400, 300, 600, 800)))).stop == "target close"
+    assert not look(start(kind, FakeQwen(box=(400, 300, 600, 799)))).stop
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_one_close_box_is_not_enough_when_the_others_cannot_be_read(kind):
+    class Mumbles(FakeQwen):
+        def sample(self, images, prompt, times):
+            return [*super().sample(images, prompt, 1), *["..."] * (times - 1)]
+
+    assert not look(start(kind, Mumbles(box=CLOSE_BOX))).stop
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_goes_straight_to_a_box_in_the_middle_of_the_picture(kind):
+    qwen = FakeQwen(box=FAR_RIGHT)
+    navigator = start(kind, qwen)
+    look(navigator)
+    qwen.box = (400, 300, 600, 500)
+    assert np.degrees(look(navigator, heading_deg=-17).heading) == pytest.approx(-17)
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
@@ -163,11 +197,11 @@ def test_searches_until_it_runs_out_of_looks(kind):
     assert third.stop
 
 
-def test_empty_boxes_still_count_as_not_seeing_it():
+def test_an_answer_with_an_empty_box_is_not_thrown_out():
     class MostlyBlind(FakeQwen):
         def sample(self, images, prompt, times):
             [sees_it] = super().sample(images, prompt, 1)
-            self.visible, self.box = False, (0, 0, 0, 0)  # what the question asks for then
+            self.visible, self.box = False, (0, 0, 0, 0)  # as the prompt asks when it's hidden
             return [sees_it, *super().sample(images, prompt, times - 1)]
 
     assert look(start("one_question", MostlyBlind())).stop == "target out of view"
@@ -191,6 +225,14 @@ def test_history_shows_qwen_the_earlier_pictures():
     for _ in range(4):
         look(navigator)
     assert [images for images, _ in qwen.asked] == [1, 2, 3, 3]
+
+
+def test_the_box_question_gets_the_past_pictures_but_the_turn_question_does_not():
+    qwen = FakeQwen()
+    navigator = start("step_by_step_history", qwen, steer_by="number")
+    look(navigator)
+    look(navigator)
+    assert [pictures for pictures, _ in qwen.asked] == [1, 1, 1, 2, 2, 1]  # view, box, turn
 
 
 def last_seen_note(qwen):
@@ -239,11 +281,21 @@ def test_a_new_run_forgets_the_last_one(kind):
     navigator = start(kind, qwen)
     fresh = look(navigator, heading_deg=0)
     asked_when_fresh = list(qwen.asked)
-    qwen.visible, qwen.turn = True, 0.7
+    qwen.visible, qwen.box = True, FAR_RIGHT
     look(navigator, heading_deg=40)
     look(navigator, heading_deg=80)
 
     navigator.start("chair")
-    qwen.visible, qwen.turn, qwen.asked = False, 0.0, []
+    qwen.visible, qwen.asked = False, []
     assert look(navigator, heading_deg=0) == fresh
     assert qwen.asked == asked_when_fresh
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_a_new_run_forgets_which_way_the_last_one_was_going(kind):
+    qwen = FakeQwen(box=FAR_RIGHT)
+    navigator = start(kind, qwen)
+    look(navigator)
+    navigator.start("chair")
+    qwen.box = (0, 0, 0, 0)  # nothing to turn to
+    assert np.degrees(look(navigator, heading_deg=20).heading) == pytest.approx(20)

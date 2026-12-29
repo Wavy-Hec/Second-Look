@@ -125,6 +125,11 @@ def parse_args():
         parser.error(f"--look_every has to be a multiple of {DECISION}")
     if args.steer_by == "word" and args.navigator.startswith("one_question"):
         parser.error("--steer_by word needs a navigator that asks step by step")
+    # An option that does nothing would still be written into results.json.
+    taken = OPTIONS[args.navigator]
+    for option in {option for options in OPTIONS.values() for option in options}:
+        if option not in taken and getattr(args, option) != parser.get_default(option):
+            parser.error(f"--{option} does nothing with --navigator {args.navigator}")
     return args
 
 
