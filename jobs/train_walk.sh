@@ -14,4 +14,6 @@ set -e
 source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
 
 python -m second_look.train_walk "$@"
-python -m second_look.check_walk models/go2_walk.npz outputs/walk.npz
+if [ -f outputs/walk.npz ]; then  # there is none after --help
+    python -m second_look.check_walk models/go2_walk.npz outputs/walk.npz
+fi
