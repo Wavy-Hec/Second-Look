@@ -11,7 +11,8 @@
 #SBATCH --time=02:00:00
 
 set -e
-source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
+cd "${SLURM_SUBMIT_DIR:-$(dirname "$0")/..}"
+source jobs/env.sh
 
 python -m second_look.train_walk "$@"
 if [ -f outputs/walk.npz ]; then  # there is none after --help

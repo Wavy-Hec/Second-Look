@@ -26,6 +26,8 @@ class Qwen:
                 bnb_4bit_compute_dtype=torch.bfloat16,
             )
         print(f"Loading {name} on {device} at {bits} bits")
+        if device == "cpu":
+            print("There's no GPU, so every look will take minutes")
         self.processor = AutoProcessor.from_pretrained(name)
         self.model = AutoModelForImageTextToText.from_pretrained(
             name, dtype=torch.bfloat16, device_map=device, quantization_config=compression
