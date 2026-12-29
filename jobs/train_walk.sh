@@ -13,5 +13,5 @@
 set -e
 source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
 
-python -m vlmrl.train_walk "$@"
-python -m vlmrl.check_walk models/go2_walk.npz outputs/walk.npz
+python -m second_look.train_walk "$@"
+python -m second_look.check_walk models/go2_walk.npz outputs/walk.npz

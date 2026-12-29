@@ -1,7 +1,7 @@
 """Does the robot walk the way it's told? Measures a policy on empty ground and draws a chart.
 
-python -m vlmrl.check_walk                                         # the one in models/
-python -m vlmrl.check_walk models/go2_walk.npz outputs/walk.npz    # that one in gray, yours in blue
+python -m second_look.check_walk  # the one in models/
+python -m second_look.check_walk models/go2_walk.npz outputs/walk.npz  # that in gray, yours in blue
 """
 
 import argparse
@@ -10,7 +10,7 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 
-from vlmrl import go2, rooms
+from second_look import go2, rooms
 
 SPEEDS = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]  # m/s, straight ahead
 TURNS = [-60, -40, -20, 0, 20, 40, 60]  # degrees a second, while walking at 0.5 m/s

@@ -14,4 +14,4 @@
 set -e
 source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
 
-python -m vlmrl.vlm.evaluate "$@"
+python -m second_look.vlm.evaluate "$@"

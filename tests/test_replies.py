@@ -2,7 +2,7 @@
 
 import pytest
 
-from vlmrl.vlm import replies
+from second_look.vlm import replies
 
 VIEW = '{"target_visible": true, "object_blocking": false}'
 

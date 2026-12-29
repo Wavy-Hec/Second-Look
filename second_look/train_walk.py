@@ -20,7 +20,7 @@ from mujoco import rollout
 from torch import nn
 from torch.distributions import Normal
 
-from vlmrl import go2, rooms
+from second_look import go2, rooms
 
 OUTPUT = Path("outputs/walk.npz")
 DECISIONS = 24  # that each robot makes between two rounds of learning

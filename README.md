@@ -1,4 +1,4 @@
-# A robot dog with old notes
+# Second Look
 
 **Can old notes stop a robot from seeing what's in front of it?**
 
@@ -6,7 +6,9 @@
 
 *A script picked the sides in this clip. Which side the robot picks is what I'm testing.*
 
-In 2010, researchers taught real dogs to get around a wall through a gap at one end. After only two runs they moved the gap to the other end, in plain sight, and [29 of 30 dogs](https://doi.org/10.1007/s10071-010-0331-z) still took the old way. I'm building a version of that test for a simulated robot dog. Its memory is written notes, so I can change the notes and keep everything else the same.
+In 2010, researchers taught real dogs to get around a wall through a gap at one end. After only two runs they moved the gap to the other end, in plain sight, and [29 of 30 dogs](https://doi.org/10.1007/s10071-010-0331-z) still took the old way, as if they never took a second look.
+
+I'm building a version of that test for a simulated robot dog. Its memory is written notes, so I can change the notes and keep everything else the same.
 
 [The plan is one page](docs/gap-test.md). The pictures and the questions are built, and the scoring is next.
 
@@ -24,9 +26,13 @@ When it can't see the chair, it can search, with notes on where it has already l
 
 ## Run it
 
+[![tests](https://github.com/Wavy-Hec/Second-Look/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/Wavy-Hec/Second-Look/actions/workflows/tests.yml)
+
 You need Ubuntu, on its own or inside Windows, and an NVIDIA GPU with 16 GB. The first run with Qwen downloads 17.5 GB, and `--vlm_bits 8` makes it fit on the GPU.
 
 ```bash
+git clone https://github.com/Wavy-Hec/Second-Look.git
+cd Second-Look
 bash setup.sh
 
 # walk straight to a chair, then let Qwen steer
@@ -45,10 +51,10 @@ Videos, pictures and answers go to `outputs/`. [docs/setup.md](docs/setup.md) co
 
 ## The code
 
-- `vlmrl/gap_test/`: the dogs' test. The pictures, the notes and the questions.
-- `vlmrl/vlm/`: how Qwen steers. What it's asked, what the robot does with the answers, and the score.
-- `vlmrl/go2.py`: the robot. `vlmrl/rooms.py`: the rooms it's tested in.
-- `vlmrl/train_walk.py`: how it learned to walk.
+- `second_look/gap_test/`: the dogs' test. The pictures, the notes and the questions.
+- `second_look/vlm/`: how Qwen steers. What it's asked, what the robot does with the answers, and the score.
+- `second_look/go2.py`: the robot. `second_look/rooms.py`: the rooms it's tested in.
+- `second_look/train_walk.py`: how it learned to walk.
 
 ## Where it came from
 

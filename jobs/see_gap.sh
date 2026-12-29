@@ -13,4 +13,4 @@
 set -e
 source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
 
-python -m vlmrl.gap_test.see "$@"
+python -m second_look.gap_test.see "$@"

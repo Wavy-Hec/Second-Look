@@ -11,8 +11,8 @@ from typing import NamedTuple
 
 import numpy as np
 
-from vlmrl.go2 import wrap
-from vlmrl.vlm import prompts, replies
+from second_look.go2 import wrap
+from second_look.vlm import prompts, replies
 
 SAMPLES = 3  # times most questions are asked, because Qwen's answers vary
 WALK_SPEED = 1.0  # m/s

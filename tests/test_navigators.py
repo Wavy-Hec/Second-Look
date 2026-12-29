@@ -5,7 +5,7 @@ import json
 import numpy as np
 import pytest
 
-from vlmrl.vlm.navigators import make_navigator
+from second_look.vlm.navigators import make_navigator
 
 STOP_WHEN_HIDDEN = [
     "one_question",

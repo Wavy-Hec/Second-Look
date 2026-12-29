@@ -4,7 +4,7 @@ import mujoco
 import numpy as np
 import pytest
 
-from vlmrl import go2, rooms
+from second_look import go2, rooms
 
 if not rooms.FOLDER.exists():
     pytest.skip("needs the rooms, see jobs/get_rooms.sh", allow_module_level=True)
