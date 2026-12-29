@@ -116,6 +116,13 @@ def test_goes_to_the_target_as_soon_as_that_way_is_clear():
     assert way.turn_around([TARGET], [beside], going=0.7) == way.turn_to([TARGET])
 
 
+def test_turns_away_again_when_it_turned_back_too_early():
+    # It was passing something on its left, turned back to the target, and now the corner is right
+    # there again. In degrees, the far side of the thing would be closer to where it's going.
+    corner = [0, 400, 62, 950]
+    assert way.turn_around([TARGET], [corner], going=-0.55) > 0
+
+
 def test_there_is_always_a_way():
     random = np.random.default_rng(0)
     for _ in range(2000):
