@@ -1,10 +1,10 @@
 # The rules
 
-Every rule and number between the robot dog's camera picture and its final score. One step is 0.01 seconds. The humanoid's rules are at the top of `vlmrl/vlm/evaluate_g1.py`.
+Every rule and number between the robot's camera and its final score. How it moves its legs is in [walk.md](walk.md).
 
 ## One look
 
-Every 10 steps (`--vlm_update_freq`) the simulator stops and waits while Qwen looks at the camera picture, 336 by 336 pixels, and answers:
+Four times a second (`--look_every 0.25`) the walk pauses while Qwen looks at the camera picture, 336 by 336 pixels, and answers:
 
 1. **Can you see the target, and is something in the way?** Majority of three answers. A tie counts as no.
 2. **Which way should I turn?** A number from -1 (left) to 1 (right), where 1 means 45 degrees. Median of three. Below 0.1 counts as straight on, and the robot keeps the heading it was last given.
@@ -14,9 +14,22 @@ It walks at 1 m/s. With something in the way it slows down the more it turns, to
 
 Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target, question 2 as straight on, and question 3 as don't stop.
 
-Qwen's answers vary (temperature 1, top-p 0.95, top-k 20), which is why most questions are asked three times. The walking policy's moves vary too, unless you pass `--deterministic` as the job script does.
+Qwen's answers vary (temperature 1, top-p 0.95, top-k 20), which is why most questions are asked three times. The randomness starts over in every room (`--seed 0`), so the same command gives the same walk.
 
-The versions differ in how they ask:
+## Six ways to steer
+
+They all use the same camera and the same walk. `--predictor` picks one.
+
+| `--predictor` | What it remembers | If it can't see the target |
+|---|---|---|
+| `huggingface` (default) | Nothing. Asks everything in one question | Stops |
+| `twopass` | Nothing. Asks about seeing, steering and stopping separately | Stops |
+| `history_single` | The last few pictures, otherwise like `huggingface` | Stops |
+| `history` | The last few pictures, otherwise like `twopass` | Stops |
+| `search` | The last few pictures without the target | Looks around |
+| `search_structured` | Written notes on where it has looked and where it last saw the target | Looks around |
+
+They also differ in how they ask:
 
 - `huggingface` and `history_single` ask everything in one question. They stop if no answer can be read, they check for stopping even with something in the way, and the first readable answer can stop the robot on its own.
 - `history` and `history_single` also show the 4 pictures before the current one (`--history_size`). In `history`, question 2 still gets only the current picture.
@@ -33,32 +46,29 @@ The versions differ in how they ask:
 
 The notes hold two things:
 
-- **Directions already explored.** Every direction the robot faced during a look, in steps of 30 degrees. The current one counts, so Qwen always reads that straight ahead is explored. Nothing comes off this list during a run.
+- **Directions already explored.** Every direction the robot faced during a look, in steps of 30 degrees. The current one counts, so Qwen always reads that straight ahead is explored. Nothing comes off this list during a walk.
 - **Last seen toward.** The way the robot was facing when it last saw the target, which can be up to 45 degrees off from where the target was.
 
 There's also a line for landmarks, which always says none.
 
 If the robot faces within 25 degrees of the last-seen direction and can't see the target, that note is crossed out. This can happen on the very next look, when the target has only just left the picture. `--no_invalidation` turns crossing out off, and `--memoryless` leaves both notes blank.
 
-## When a run ends
-
-- After `--n_steps` steps: 500, or 1000 with the job script.
-- When the robot's average speed over the last 100 steps is under 0.1 m/s. Stopping doesn't end the run by itself. The robot stands still until its next look and can start walking again.
-- When its body drops below 0.25 m, only 2 cm lower than it starts. That isn't always a fall. Turning the same way for about a second can be enough. The simulator puts the robot back at the start before measuring, so the score is for the start and not for where it got to.
-
 ## The score
 
-The simulator decides this, using the first line that fits:
+A walk ends in one of these ways. The first that fits counts.
 
-| Result | When |
+| Outcome | When |
 |---|---|
-| FAILURE | The front of the robot's body touched something, the target included |
-| SUCCESS | It ended within 1 m of the target (`--success_distance`) |
-| PARTIAL | It ended within 5 m, which is where 30 of the 60 scenes start |
-| FAILURE | It ended farther away |
+| `fell` | Its body dropped below 20 cm. Standing, it's at 32 |
+| `bumped` | Any part of it touched something other than the floor, the target included. `touched` says what |
+| `out of time` | It was still going after 20 seconds (`--time_limit`) |
+| `reached` | It said stop for a full second, within 1 m of the target |
+| `stopped too far away` | It said stop for a full second, farther away |
 
-Distance is measured along the floor, from the middle of the robot to the middle of the target. If the code crashes in a scene, `results.json` says ERROR and the run goes on.
+A single look that says stop doesn't end the walk. The robot stands still until its next look and can start walking again.
 
-Only two kinds of touch exist in this simulation: the feet on the floor, and a ball 30 cm wide at the front of the body against the things in the room. The legs, sides and back go straight through furniture, and that isn't counted.
+Distance is measured along the floor, from the middle of the robot to the nearest edge of the target. If the code crashes in a room, the outcome is `error` and the run goes on.
 
-The simulator has a PARTIAL for touching the target, but it looks for the target's shapes on the wrong body and never finds them. `--success_velocity` is passed on, but the simulator ignores it.
+## What to compare with
+
+`--predictor straight` uses no Qwen. It knows where the target is and walks straight there. It reaches the target in all 40 rooms with a clear path and bumps into something in the other 20, so those 20 are where Qwen can show that it steers. No room starts within 1 m of the target, so standing still never scores.

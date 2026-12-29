@@ -1,5 +1,4 @@
-"""The questions the navigators ask Qwen. The wording is part of the experiment, so changes affect
-results. evaluate_g1.py has two more.
+"""The questions the navigators ask Qwen. The wording is part of the experiment.
 
 Names in braces are filled in when the question is asked, and doubled braces reach Qwen as single
 ones. A backslash at the end of a line joins it to the next one, so Qwen gets the two as one line.

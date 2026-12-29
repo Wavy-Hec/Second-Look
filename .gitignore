@@ -10,13 +10,7 @@ build/
 # written by jobs
 logs/*
 !logs/.gitkeep
-.output_logs/
 outputs/
-wandb/
-LocoMuJoCo_recordings/
-results_final.json
-expert_traj.npz
 
-# local copies of the simulator
-/loco-mujoco/
-backups/
+# the robot and the rooms, from jobs/get_rooms.sh
+/loco-mujoco

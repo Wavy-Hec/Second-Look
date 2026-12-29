@@ -60,7 +60,7 @@ def ask(qwen, views, lights, kinds):
                 "notes": notes,
                 "question": question,
                 "look": "yes" if look else "no",
-                "answer": one_word(qwen.ask([view], text, vary=False)),
+                "answer": one_word(qwen.ask([view], text)),
             }
             rows.append(row)
             print(", ".join(f"{name}: {value}" for name, value in row.items()))

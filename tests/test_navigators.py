@@ -24,17 +24,16 @@ class FakeQwen:
         self.box_bottom = box_bottom
         self.asked = []
 
-    def ask(self, images, prompt):
+    def sample(self, images, prompt, times):
         self.asked.append((len(images), prompt))
-        return json.dumps(
-            {
-                "target_visible": self.visible,
-                "object_blocking": self.blocked,
-                "heading_change": self.turn,
-                "bbox_2d": [400, 300, 600, self.box_bottom],
-                "action": "left" if self.turn < 0 else "straight",
-            }
-        )
+        reply = {
+            "target_visible": self.visible,
+            "object_blocking": self.blocked,
+            "heading_change": self.turn,
+            "bbox_2d": [400, 300, 600, self.box_bottom],
+            "action": "left" if self.turn < 0 else "straight",
+        }
+        return [json.dumps(reply)] * times
 
 
 def start(kind, qwen, **options):
@@ -44,42 +43,42 @@ def start(kind, qwen, **options):
 
 
 def look(navigator, heading_deg=0):
-    return navigator.predict_goal(FRAME, current_heading=np.radians(heading_deg))
+    return navigator.next_goal(FRAME, heading=np.radians(heading_deg))
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
 def test_walks_toward_a_target_it_can_see(kind):
     goal = look(start(kind, FakeQwen(turn=0.5)), heading_deg=90)
-    assert goal["vel_x"] == 1.0
-    assert np.degrees(goal["heading"]) == pytest.approx(90 - 22.5)
-    assert not goal["stop"]
+    assert goal.speed == 1.0
+    assert np.degrees(goal.heading) == pytest.approx(90 - 22.5)
+    assert not goal.stop
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
 def test_stops_next_to_the_target(kind):
     goal = look(start(kind, FakeQwen(box_bottom=900)))
-    assert goal["stop"]
-    assert goal["vel_x"] == 0
+    assert goal.stop
+    assert goal.speed == 0
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
 def test_slows_down_to_turn_around_something(kind):
     goal = look(start(kind, FakeQwen(blocked=True, turn=1.0)))
-    assert goal["vel_x"] == pytest.approx(0.35)
+    assert goal.speed == pytest.approx(0.35)
 
 
 @pytest.mark.parametrize("kind", STOP_WHEN_HIDDEN)
 def test_stops_when_the_target_is_hidden(kind):
-    assert look(start(kind, FakeQwen(visible=False)))["stop"]
+    assert look(start(kind, FakeQwen(visible=False))).stop
 
 
 @pytest.mark.parametrize("kind", SEARCH_WHEN_HIDDEN)
 def test_searches_until_it_runs_out_of_looks(kind):
     navigator = start(kind, FakeQwen(visible=False, turn=-0.5), max_search_steps=2)
     first, second, third = look(navigator), look(navigator), look(navigator)
-    assert first["vel_x"] == second["vel_x"] == 0.3
-    assert first["heading"] > 0
-    assert third["stop"]
+    assert first.speed == second.speed == 0.3
+    assert first.heading > 0
+    assert third.stop
 
 
 def test_history_shows_qwen_the_earlier_frames():
@@ -87,7 +86,7 @@ def test_history_shows_qwen_the_earlier_frames():
     navigator = start("history_single", qwen, history_size=2)
     for _ in range(4):
         look(navigator)
-    assert [images for images, _ in qwen.asked[::3]] == [1, 2, 3, 3]
+    assert [images for images, _ in qwen.asked] == [1, 2, 3, 3]
 
 
 def last_seen_note(qwen):

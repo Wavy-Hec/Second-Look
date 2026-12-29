@@ -156,8 +156,7 @@ class StandIn:
         self.answers = iter(answers)
         self.asked = []
 
-    def ask(self, images, text, vary=True):
-        assert not vary, "asked with randomness"
+    def ask(self, images, text):  # and no `sample`, because these questions allow no randomness
         self.asked.append((*images, text))
         return next(self.answers)
 

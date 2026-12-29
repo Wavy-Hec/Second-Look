@@ -31,12 +31,36 @@ class Qwen:
             name, dtype=torch.bfloat16, device_map=device, quantization_config=compression
         )
 
-    def ask(self, images, prompt, vary=True) -> str:
+    def ask(self, images, prompt) -> str:
         """Show Qwen some images, oldest first, and return its reply to the prompt.
 
-        Its replies vary from one time to the next. With vary=False it always picks the likeliest
-        next word instead, so the same question gets the same answer.
+        It always picks the likeliest next word, so the same question gets the same answer.
         """
+        # The Nones switch off Qwen's own defaults, which only matter with randomness.
+        [reply] = self.reply(
+            images, prompt, do_sample=False, temperature=None, top_p=None, top_k=None
+        )
+        return reply
+
+    def sample(self, images, prompt, times) -> list[str]:
+        """The same, but with some randomness and several replies at once."""
+        return self.reply(
+            images,
+            prompt,
+            do_sample=True,
+            temperature=1.0,
+            top_p=0.95,
+            top_k=20,
+            num_return_sequences=times,
+        )
+
+    def restart_randomness(self, seed):
+        """After this, the same questions in the same order get the same samples again."""
+        import torch
+
+        torch.manual_seed(seed)
+
+    def reply(self, images, prompt, **settings) -> list[str]:
         images = [Image.fromarray(np.asarray(image)) for image in images]
         content = [{"type": "image"} for _ in images] + [{"type": "text", "text": prompt}]
         text = self.processor.apply_chat_template(
@@ -46,12 +70,7 @@ class Qwen:
             enable_thinking=False,  # Qwen3.5 thinks out loud without this, Qwen3-VL ignores it
         )
         inputs = self.processor(text=text, images=images, return_tensors="pt").to(self.model.device)
-        if vary:
-            settings = {"do_sample": True, "temperature": 1.0, "top_p": 0.95, "top_k": 20}
-        else:
-            # The Nones switch off Qwen's own defaults, which only matter with randomness.
-            settings = {"do_sample": False, "temperature": None, "top_p": None, "top_k": None}
         output = self.model.generate(**inputs, max_new_tokens=512, **settings)
-        new_tokens = output[0, inputs["input_ids"].shape[1] :]  # what comes after the question
-        reply = self.processor.decode(new_tokens, skip_special_tokens=True)
-        return reply.split("</think>")[-1].strip()  # leave out any reasoning
+        new_tokens = output[:, inputs["input_ids"].shape[1] :]  # what comes after the question
+        replies = self.processor.batch_decode(new_tokens, skip_special_tokens=True)
+        return [reply.split("</think>")[-1].strip() for reply in replies]  # without any reasoning

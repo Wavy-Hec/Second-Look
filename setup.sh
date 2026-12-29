@@ -8,14 +8,13 @@ sudo apt-get install -y curl ffmpeg git libosmesa6  # ffmpeg saves videos, OSMes
 command -v uv > /dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 
-uv venv --python 3.10
+[ -d .venv ] || uv venv --python 3.10
 # shellcheck source=/dev/null
 source .venv/bin/activate
-# The same versions as on the cluster.
-grep -oE "[A-Za-z0-9_.-]+==\S+" environment.yml > .venv/versions.txt
-uv pip install -r requirements.txt --constraints .venv/versions.txt
+uv pip install -r requirements.txt
+bash jobs/get_rooms.sh
 
-pytest
+MUJOCO_GL=osmesa PYOPENGL_PLATFORM=osmesa pytest
 python - <<'PY'
 import torch
 

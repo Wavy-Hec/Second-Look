@@ -1,6 +1,6 @@
 """The navigators: six ways for Qwen to steer the robot, picked with --predictor.
 
-Every few steps the simulator calls predict_goal with a camera frame and the robot's heading, and
+A few times a second, evaluate.py calls next_goal with a camera frame and the robot's heading, and
 gets back a goal for the walking policy. Each navigator's `decide` method is one look, from what is
 in view to a goal that stops, steers or searches. prompts.py has the questions, and replies.py
 reads the answers.
@@ -8,9 +8,11 @@ reads the answers.
 
 import time
 from collections import deque
+from typing import NamedTuple
 
 import numpy as np
 
+from vlmrl.go2 import wrap
 from vlmrl.vlm import prompts, replies
 
 SAMPLES = 3  # times most questions are asked, because Qwen's answers vary
@@ -44,18 +46,18 @@ def angle_for(turn):
     return -turn * FULL_TURN
 
 
-def walk_goal(speed, heading, change):
-    """Walk toward a heading. `change` is the turn that takes, or 0 for straight on.
+class Goal(NamedTuple):
+    """What the walking policy should do until the next look."""
 
-    The simulator only uses the speeds and the heading.
-    """
-    return dict(vel_x=speed, vel_y=0.0, heading=heading, relative_heading=change, stop=False)
+    speed: float  # m/s
+    heading: float  # radians
+    stop: bool = False
 
 
 def stop_goal(heading, reason):
     """Stand still until the next look, and tell the log why."""
     print("Stopping:", reason)
-    return dict(vel_x=0.0, vel_y=0.0, heading=heading, relative_heading=0.0, stop=True)
+    return Goal(0.0, heading, stop=True)
 
 
 class Navigator:
@@ -73,12 +75,12 @@ class Navigator:
         self.looks = 0
         self.seconds = 0.0
 
-    def predict_goal(self, frame, prompt=None, current_heading=0.0, current_xy=None) -> dict:
-        """One look. prompt and current_xy go unused, but some simulator versions pass them."""
+    def next_goal(self, frame, heading) -> Goal:
+        """One look."""
         start = time.time()
-        goal = self.decide([*self.past_frames, frame], current_heading)
+        goal = self.decide([*self.past_frames, frame], heading)
         self.past_frames.append(frame)
-        self.last_heading = goal["heading"]
+        self.last_heading = goal.heading
         self.looks += 1
         self.seconds += time.time() - start
         return goal
@@ -86,7 +88,7 @@ class Navigator:
     def ask(self, frames, prompt, read, times=SAMPLES, **blanks):
         """Ask the same question a few times and return the answers that could be read."""
         question = prompt.format(target=self.target, n_past=len(frames) - 1, **blanks)
-        texts = [self.qwen.ask(frames, question) for _ in range(times)]
+        texts = self.qwen.sample(frames, question, times)
         print("Qwen:", texts)
         return [answer for answer in map(read, texts) if answer is not None]
 
@@ -95,8 +97,8 @@ class Navigator:
         speed = WALK_SPEED - SLOWDOWN * abs(turn) if blocked else WALK_SPEED
         if turn == 0 and self.last_heading is not None:
             # Straight ahead means where the last goal pointed, not where the robot has drifted to.
-            return walk_goal(speed, self.last_heading, 0.0)
-        return walk_goal(speed, heading + angle_for(turn), angle_for(turn))
+            return Goal(speed, self.last_heading)
+        return Goal(speed, heading + angle_for(turn))
 
 
 class OnePrompt(Navigator):
@@ -199,8 +201,7 @@ class FrameSearch(ThreePrompts):
         turns = self.ask(shown, prompts.SEARCH_FRAMES, replies.read_search_word, times=1)
         turn = turns[0] if turns else 0  # straight ahead if the reply can't be read
         self.turned = np.clip(self.turned + angle_for(turn), -np.pi, np.pi)
-        new_heading = self.search_start + self.turned
-        return walk_goal(SEARCH_SPEED, new_heading, new_heading - heading)
+        return Goal(SEARCH_SPEED, self.search_start + self.turned)
 
 
 class NoteSearch(ThreePrompts):
@@ -242,8 +243,7 @@ class NoteSearch(ThreePrompts):
         notes = self.notes(heading)
         print("Notes:", notes)
         turns = self.ask(frames, prompts.SEARCH_NOTES, replies.read_turn, **notes)
-        change = angle_for(replies.middle_turn(turns))
-        return walk_goal(SEARCH_SPEED, heading + change, change)
+        return Goal(SEARCH_SPEED, heading + angle_for(replies.middle_turn(turns)))
 
     def notes(self, heading):
         """The notes in words, as directions from the way the robot faces now."""
@@ -256,11 +256,6 @@ class NoteSearch(ThreePrompts):
             if self.last_seen_bearing is not None:
                 last_seen = in_words(wrap(self.last_seen_bearing - heading))
         return {"explored": explored, "last_seen": last_seen}
-
-
-def wrap(angle):
-    """The same angle, between -pi and pi."""
-    return (angle + np.pi) % (2 * np.pi) - np.pi
 
 
 def in_words(angle):
