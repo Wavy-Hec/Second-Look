@@ -12,9 +12,9 @@ In 2010, researchers taught real dogs to get around a wall through a gap at one 
 
 ## How it gets around
 
-<img src="docs/find-the-chair.webp" width="100%" alt="The robot dog sees a chair across the room, walks over to it and stops. Qwen's answers and the robot's camera are shown next to it.">
+<img src="docs/find-the-chair.webp" width="100%" alt="The robot dog sees a chair across the room, walks over to it and stops. Next to it are Qwen's answers and the robot's view, where a yellow box follows the chair.">
 
-*Qwen3-VL-8B is really steering here. The clip leaves out its thinking, which took two minutes a look on a computer without a GPU. I made this room for the clip.*
+*Qwen3-VL-8B is really steering here, and the yellow box is its own. The clip leaves out its thinking, which took a minute a look on a computer without a GPU. I made this room for the clip.*
 
 **Qwen3-VL steers.** It's a model that reads pictures and text. It looks through the robot's camera and answers two questions. Can you see the chair, and is something in the way? And where is it in the picture? The code turns the robot toward that spot. All the rules between the camera and the score are in [docs/rules.md](docs/rules.md).
 
