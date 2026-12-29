@@ -10,7 +10,7 @@ sudo apt-get install -y curl ffmpeg git libosmesa6  # ffmpeg saves videos, OSMes
 command -v uv > /dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 
-[ -d .venv ] || uv venv --managed-python --python 3.10  # its own Python, even inside conda
+uv venv --allow-existing --managed-python --python 3.10  # its own Python, even inside conda
 source .venv/bin/activate
 uv pip install -r requirements.txt
 bash jobs/get_rooms.sh

@@ -1,5 +1,6 @@
 #!/bin/bash
-# Start of every job, on your own computer (bash) or on the cluster (sbatch).
+# Start of every job, on your own computer (bash, from anywhere) or on the cluster (sbatch, from
+# this repo's folder).
 
 if [ -n "$SLURM_JOB_ID" ]; then
     source ~/anaconda3/etc/profile.d/conda.sh
