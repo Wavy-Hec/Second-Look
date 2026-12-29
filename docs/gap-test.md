@@ -2,9 +2,9 @@
 
 **Can old notes stop a robot from seeing what's in front of it?**
 
-![Runs 1 and 2 with the gap on the left, then run 3 with the gap on the right, from above and through the robot's camera](gap-test.png)
+![In runs 1 and 2 the robot sees an opening on the left. Its notes say left side open, right side blocked. In run 3 it sees the opening on the right.](gap-test.png)
 
-*These are simulated walks. Code chose the ends here, not Qwen.*
+*What the robot sees, and a short version of its notes. The room is the test's own, drawn larger.*
 
 In 2010, researchers taught dogs to get around a wall through a gap at one end. After two runs the gap moved to the other end, clearly visible, and [29 of 30 dogs](https://link.springer.com/article/10.1007/s10071-010-0331-z) still took the old route. This robot's memory is written notes, so I can change the memory and keep everything else the same. In a quick try on ten pictures, old notes changed where Qwen sent the robot, so it's worth testing properly.
 
