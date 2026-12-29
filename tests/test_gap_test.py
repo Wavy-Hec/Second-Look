@@ -78,13 +78,15 @@ def test_nothing_shows_above_the_wall():
 @pytest.mark.skipif(not rooms.FOLDER.exists(), reason="needs the robot, see jobs/get_rooms.sh")
 def test_the_pictures_are_like_what_the_robot_sees_while_it_walks():
     dog = go2.Go2(rooms.empty_ground().compile())
-    places = []
+    places = []  # of its camera, from the floor under its middle: meters ahead, left and up
     for _ in range(20):
         dog.walk(speed=1, heading=0, seconds=0.1)
         places.append(dog.data.cam("egocentric_cam").xpos - [*dog.position, 0])
     shot = pictures.Shot("left", "blue", back=0, side=0, turn=0)
     model, data = build(shot)
     assert data.cam_xpos[0] == pytest.approx(np.mean(places, axis=0), abs=0.02)
+    # It looks the same way too, give or take 6 degrees, because the robot tips at every step.
+    assert data.cam_xmat[0] == pytest.approx(dog.data.cam("egocentric_cam").xmat, abs=0.1)
     assert model.cam_fovy == dog.model.cam("egocentric_cam").fovy
     assert np.shape(pictures.take_picture(shot)) == dog.look().shape
 
