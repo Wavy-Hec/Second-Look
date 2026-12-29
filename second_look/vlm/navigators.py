@@ -76,6 +76,7 @@ class Navigator:
         self.target = target
         self.past_pictures.clear()
         self.last_heading = None  # where the last order pointed
+        self.last_stop = ""  # why the last order was to stop, empty if it wasn't
 
     def next_order(self, picture, heading, nose_down=0.0) -> Order:
         """One look: decide what to do, then remember the picture and the heading."""
@@ -83,6 +84,7 @@ class Navigator:
         order = self.decide([*self.past_pictures, picture], heading)
         self.past_pictures.append(picture)
         self.last_heading = order.heading
+        self.last_stop = order.stop
         return order
 
     def ask(self, pictures, prompt, read, times=SAMPLES, **blanks):
@@ -223,6 +225,8 @@ class PictureSearch(StepByStep):
         if visible:
             self.search_looks = 0
             return self.approach(pictures, blocked, heading)
+        if self.last_stop == "target close":
+            return stand_still(heading, "target close")  # so close that Qwen can't make it out
 
         self.search_looks += 1
         if self.search_looks > self.max_search_looks:
@@ -266,6 +270,8 @@ class NoteSearch(StepByStep):
             self.search_looks = 0
             self.last_seen = heading  # follow() makes this exact when there's a box
             return self.approach(pictures, blocked, heading)
+        if self.last_stop == "target close":
+            return stand_still(heading, "target close")  # so close that Qwen can't make it out
 
         if self.last_seen is not None and not self.keep_notes:
             if abs(wrap(heading - self.last_seen)) <= SAME_WAY:

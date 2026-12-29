@@ -277,10 +277,41 @@ def test_stops_when_the_target_is_hidden(kind):
 @pytest.mark.parametrize("kind", SEARCH_WHEN_HIDDEN)
 def test_searches_until_it_runs_out_of_looks(kind):
     navigator = start(kind, FakeQwen(visible=False, turn=-0.5), max_search_looks=2)
-    first, second, third = look(navigator), look(navigator), look(navigator)
+    first, second, third, fourth = [look(navigator) for _ in range(4)]
     assert first.speed == second.speed == 0.3
     assert first.heading > 0
-    assert third.stop
+    assert third.stop == fourth.stop == "searched too long"
+
+
+@pytest.mark.parametrize("kind", SEARCH_WHEN_HIDDEN)
+def test_stays_at_the_target_when_it_is_too_close_to_make_it_out(kind):
+    # Right in front of a chair the camera is under the seat, and Qwen doesn't see a chair anymore.
+    qwen = FakeQwen(box=CLOSE_BOX)
+    navigator = start(kind, qwen)
+    look(navigator)
+    qwen.visible = False
+    assert [look(navigator).stop for _ in range(4)] == ["target close"] * 4
+
+
+@pytest.mark.parametrize("kind", SEARCH_WHEN_HIDDEN)
+def test_searches_again_when_the_target_was_not_close_after_all(kind):
+    qwen = FakeQwen(box=CLOSE_BOX)
+    navigator = start(kind, qwen)
+    look(navigator)
+    qwen.box = FAR_RIGHT
+    assert not look(navigator).stop
+    qwen.visible = False
+    assert not look(navigator).stop
+
+
+@pytest.mark.parametrize("kind", SEARCH_WHEN_HIDDEN)
+def test_a_new_run_searches_even_if_the_last_one_stopped_at_the_target(kind):
+    qwen = FakeQwen(box=CLOSE_BOX)
+    navigator = start(kind, qwen)
+    look(navigator)
+    navigator.start("chair")
+    qwen.visible = False
+    assert not look(navigator).stop
 
 
 def test_an_answer_with_an_empty_box_is_not_thrown_out():
