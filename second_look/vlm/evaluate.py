@@ -17,10 +17,10 @@ from pathlib import Path
 
 import numpy as np
 
-from vlmrl.go2 import DECISION, PICTURE, Go2
-from vlmrl.rooms import FOLDER, choose_rooms, load_room, read_room
-from vlmrl.vlm.navigators import WALK_SPEED, Order, make_navigator
-from vlmrl.vlm.qwen import MODEL, Qwen
+from second_look.go2 import DECISION, PICTURE, Go2
+from second_look.rooms import FOLDER, choose_rooms, load_room, read_room
+from second_look.vlm.navigators import WALK_SPEED, Order, make_navigator
+from second_look.vlm.qwen import MODEL, Qwen
 
 REACHED = 1.0  # meters from the middle of the robot to the nearest edge of the target
 STOP_TIME = 1.0  # seconds of saying stop that end a run

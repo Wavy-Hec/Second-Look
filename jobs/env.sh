@@ -4,7 +4,7 @@
 if [ -n "$SLURM_JOB_ID" ]; then
     cd "$SLURM_SUBMIT_DIR" || exit 1
     source ~/anaconda3/etc/profile.d/conda.sh
-    conda activate vlm
+    conda activate second-look
     export MUJOCO_GL=egl  # draw without a screen, on the GPU
 else
     source .venv/bin/activate  # made by setup.sh

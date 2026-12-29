@@ -13,4 +13,4 @@
 set -e
 source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
 
-python -m vlmrl.picture "$@"
+python -m second_look.picture "$@"

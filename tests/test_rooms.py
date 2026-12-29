@@ -2,7 +2,7 @@
 
 import pytest
 
-from vlmrl import rooms
+from second_look import rooms
 
 NOTES = """# chair_02
 

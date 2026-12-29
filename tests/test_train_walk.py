@@ -3,13 +3,13 @@
 import numpy as np
 import pytest
 
-from vlmrl import go2, rooms
+from second_look import go2, rooms
 
 torch = pytest.importorskip("torch")
 if not rooms.FOLDER.exists():
     pytest.skip("needs the rooms, see jobs/get_rooms.sh", allow_module_level=True)
 
-from vlmrl import check_walk, train_walk  # noqa: E402
+from second_look import check_walk, train_walk  # noqa: E402
 
 torch.set_num_threads(1)  # quicker for networks this small
 

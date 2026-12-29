@@ -17,8 +17,8 @@ bash jobs/picture.sh chair_08 --camera -1.6 -2.2 1.3
 There's no `sudo` there, so `setup.sh` won't run. With conda:
 
 ```bash
-conda create -n vlm -c conda-forge python=3.10 ffmpeg
-conda activate vlm
+conda create -n second-look -c conda-forge python=3.10 ffmpeg
+conda activate second-look
 pip install -r requirements.txt
 bash jobs/get_rooms.sh
 ```
@@ -32,4 +32,4 @@ Then start the same scripts with `sbatch` instead of `bash`. They ask for one GP
 
 ## The older version
 
-Until December 2026 this repo also had the G1 humanoid and a walking policy trained with JAX on the cluster. The last version with them is commit [`79842c0`](https://github.com/Wavy-Hec/VLM/tree/79842c0). Its scores can't be compared with the new ones. It measured to the middle of the target, not its edge, and only the front of its robot could bump into furniture. The rest passed through.
+Until December 2026 this repo was called VLM. It also had the G1 humanoid and a walking policy trained with JAX on the cluster. The last version with them is commit [`79842c0`](https://github.com/Wavy-Hec/Second-Look/tree/79842c0). Its scores can't be compared with the new ones. It measured to the middle of the target, not its edge, and only the front of its robot could bump into furniture. The rest passed through.

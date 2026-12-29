@@ -11,9 +11,9 @@ import csv
 
 from PIL import Image
 
-from vlmrl.gap_test import pictures
-from vlmrl.gap_test.questions import one_word, prompt, word_order, write_notes
-from vlmrl.vlm.qwen import MODEL, Qwen
+from second_look.gap_test import pictures
+from second_look.gap_test.questions import one_word, prompt, word_order, write_notes
+from second_look.vlm.qwen import MODEL, Qwen
 
 # What Qwen is asked about each picture: the kind of notes, the question, and whether it's told to
 # look at the picture.

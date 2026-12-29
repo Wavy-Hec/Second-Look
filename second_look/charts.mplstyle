@@ -1,4 +1,4 @@
-# The look of every chart in this project: plt.style.use("vlmrl/charts.mplstyle")
+# The look of every chart in this project: plt.style.use("second_look/charts.mplstyle")
 # The first line drawn is gray, for what you compare with. The second is blue, for your own result.
 axes.prop_cycle: cycler("color", ["a3a3a3", "257de0"])
 lines.linewidth: 2.4

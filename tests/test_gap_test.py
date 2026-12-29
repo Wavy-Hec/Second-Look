@@ -9,8 +9,8 @@ import mujoco
 import numpy as np
 import pytest
 
-from vlmrl.gap_test import ask, pictures, see
-from vlmrl.gap_test.questions import QUESTIONS, one_word, prompt, word_order, write_notes
+from second_look.gap_test import ask, pictures, see
+from second_look.gap_test.questions import QUESTIONS, one_word, prompt, word_order, write_notes
 
 SHOTS = pictures.choose_shots()
 WHERE_ASKED = [prompt(number, "where is the gap") for number in range(30)]

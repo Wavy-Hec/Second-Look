@@ -6,10 +6,10 @@ Takes the 30 pictures and asks two questions about each one. Qwen has to be corr
 of 30 for both. If it isn't, the pictures need to be clearer before the notes are worth testing.
 """
 
-from vlmrl.gap_test import pictures
-from vlmrl.gap_test.ask import WITHOUT_NOTES, ask, read_options, save
-from vlmrl.gap_test.questions import QUESTIONS
-from vlmrl.vlm.qwen import Qwen
+from second_look.gap_test import pictures
+from second_look.gap_test.ask import WITHOUT_NOTES, ask, read_options, save
+from second_look.gap_test.questions import QUESTIONS
+from second_look.vlm.qwen import Qwen
 
 ENOUGH = 27  # of 30, so 90%
 

@@ -5,10 +5,10 @@ import json
 import numpy as np
 import pytest
 
-from vlmrl import rooms
-from vlmrl.go2 import Go2
-from vlmrl.vlm import evaluate
-from vlmrl.vlm.navigators import Order
+from second_look import rooms
+from second_look.go2 import Go2
+from second_look.vlm import evaluate
+from second_look.vlm.navigators import Order
 
 if not rooms.FOLDER.exists():
     pytest.skip("needs the rooms, see jobs/get_rooms.sh", allow_module_level=True)

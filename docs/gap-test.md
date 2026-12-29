@@ -49,6 +49,6 @@ Models often follow text over a picture they can read, and [this has been shown]
 3. **Make one chart:** four ways to use the notes, three rooms.
 4. **Walk it** for a short clip, if there's something to show. The pictures are taken from 31 cm up, where the old walk carried the camera. The new one carries it at 36, so the pictures and the answers have to be made again first.
 
-I'll write the take-back rule and the scoring myself, because the result rests on them. The pictures and the questions are in their own small folder, `vlmrl/gap_test`.
+I'll write the take-back rule and the scoring myself, because the result rests on them. The pictures and the questions are in their own small folder, `second_look/gap_test`.
 
 **Not in this version:** the other tests from the dog studies, the humanoid, and retraining. The dogs learned by walking and Qwen only reads two sentences, so this is inspired by their test and doesn't show that Qwen has a habit.

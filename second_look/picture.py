@@ -1,6 +1,6 @@
 """Save a picture of the robot in a room, seen from anywhere.
 
-    python -m vlmrl.picture chair_08 --camera -2 -3 2 --look_at 2 0 0.3
+    python -m second_look.picture chair_08 --camera -2 -3 2 --look_at 2 0 0.3
 
 Everything is in meters. The robot starts at 0 0 and faces along x.
 """
@@ -12,8 +12,8 @@ import mujoco
 import numpy as np
 from PIL import Image
 
-from vlmrl import rooms
-from vlmrl.go2 import Go2
+from second_look import rooms
+from second_look.go2 import Go2
 
 OVERSIZE = 2  # drawn this many times larger, then shrunk to smooth the edges
 
