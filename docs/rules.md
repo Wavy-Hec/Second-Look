@@ -15,7 +15,7 @@ The picture is 640 by 640 pixels, which Qwen takes in as 400 pieces of 32 by 32.
 The boxes decide two things:
 
 - **Which way to go.** Toward the middle of the target's box, the median of three, or around what's in the way. The next section has the details.
-- **When to stop.** When two of the three boxes reach into the lowest fifth of the picture, even with something in the way.
+- **When to stop.** When two of the three boxes reach into the lowest fifth of the picture, even with something in the way. The floor there is 60 cm from the camera, so 92 cm from the robot's middle. That's just inside the 1 m that counts as reached.
 
 It walks at 1 m/s. When it goes around something it slows down the more it turns, to 0.35 m/s at 45 degrees.
 
@@ -62,6 +62,7 @@ They all use the same camera and the same walk. `--navigator` picks one.
 - Question 3 is the same for all six and only gets the current picture. With `step_by_step_history`, that also goes for the question for a turn or a word.
 - `--history_size` changes the 4. For `search_pictures` it counts the current picture too.
 - `--steer_by word` and `--stop_by question` need a navigator that asks step by step. That's all but the first two.
+- The old names are from [the older version](setup.md#the-older-version) of this repo.
 
 ## When it's searching
 
@@ -102,4 +103,6 @@ If the code crashes in a room, the outcome is `error` and the evaluation goes on
 
 ## What to compare with
 
-`--navigator straight` uses no Qwen. It knows where the target is, walks straight there and stops within 1 m. It reaches the target in 41 of the 60 rooms: all 40 with a clear path, and `table_10`, where it just fits past a trash can. In the other 19 it bumps into what's in the way, so those are the ones that take real steering. No room starts within 1 m of the target, so standing still never scores.
+`--navigator straight` uses no Qwen. It knows where the target is, walks straight there and stops within 1 m. It reaches the target in 41 of the 60 rooms: all 40 with a clear path, and `table_10`, where it just fits past a trash can. In the other 19 it bumps into what's in the way, so those are the ones that take real steering. No room starts within 1 m of the target, so standing still never scores. I haven't tried Qwen in all 60 rooms with this version yet, so its number is still missing.
+
+`results.json` says for each room what's `in_the_way`: a trash can in 12 rooms, a cardboard box in 8 and nothing in 40.

@@ -191,7 +191,7 @@ def test_step_2_asks_what_the_plan_needs():
     rows = ask.ask_everything(StandIn(["left"] * 406), NUMBERS)
     asked = Counter((row["lights"], row["notes"], row["question"], row["look"]) for row in rows)
     planned = set()
-    # The three rooms: the gap moved, it didn't, and it didn't but the lights are off.
+    # The three cases: the gap moved, it didn't, and it didn't but the lights are off.
     for lights, notes in [("on", "old"), ("on", "true"), ("off", "true")]:
         planned |= {
             (lights, "none", "where to walk", "yes"),

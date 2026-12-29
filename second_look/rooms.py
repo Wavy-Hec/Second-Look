@@ -35,7 +35,7 @@ def choose_rooms(wanted) -> list[str]:
 
 
 def read_room(name) -> dict:
-    """A room's target, how hard it is to reach and how far away it starts."""
+    """A room's target, how hard it is to reach, how far away it is and what stands in the way."""
     page = (FOLDER / "scenarios" / name / "scenario.md").read_text()
     fields = dict(re.findall(r"- ([^:\n]+):\s*`([^`]+)`", page))
     return {
@@ -43,6 +43,7 @@ def read_room(name) -> dict:
         "target_body_name": fields["Target body name"],
         "difficulty": fields.get("Difficulty", "unknown"),
         "start_distance": fields.get("Distance bucket", "unknown"),
+        "in_the_way": fields.get("Obstructor", "nothing"),
     }
 
 
