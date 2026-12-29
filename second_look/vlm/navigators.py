@@ -12,7 +12,7 @@ from typing import NamedTuple
 import numpy as np
 
 from second_look.go2 import wrap
-from second_look.vlm import prompts, replies
+from second_look.vlm import prompts, replies, way
 
 SAMPLES = 3  # times most questions are asked, because Qwen's answers vary
 WALK_SPEED = 1.0  # m/s
@@ -41,7 +41,7 @@ def make_navigator(name, qwen, **options):
 
 def angle_for(turn):
     """A turn in radians. Qwen counts right as positive, the robot counts left."""
-    return -turn * replies.FULL_TURN
+    return -turn * way.FULL_TURN
 
 
 class Order(NamedTuple):
@@ -60,10 +60,11 @@ def stand_still(heading, reason):
 class Navigator:
     """What all navigators share. Each one adds a `decide` method that returns an order."""
 
-    def __init__(self, qwen, history_size=4, steer_by="box"):
+    def __init__(self, qwen, history_size=4, steer_by="map"):
         self.qwen = qwen
         self.past_pictures = deque(maxlen=history_size)
-        self.steer_by = steer_by  # Qwen's box around the target, or a turn that Qwen says
+        # A map of what stands where, only the box around the target, or a turn that Qwen says.
+        self.steer_by = steer_by
 
     def start(self, target):
         """Forget everything and set what to look for, such as "cardboard box"."""
@@ -89,6 +90,20 @@ class Navigator:
         """Whether two of the three boxes reach into the lowest fifth of the picture."""
         return sum(bottom >= CLOSE for _, _, _, bottom in boxes) > SAMPLES / 2
 
+    def follow(self, boxes, picture, blocked, heading):
+        """Walk toward the box around the target, and with a map around what's in the way."""
+        turn = way.turn_to(boxes)
+        if self.steer_by == "map" and turn is not None:
+            straight = turn
+            turn = way.turn_around(boxes, self.ask_things(picture))
+            blocked = turn != straight  # going by the map, whatever Qwen said about the path
+        return self.steer(turn, blocked, heading)
+
+    def ask_things(self, picture):
+        """Boxes around everything on the floor. One answer is enough for a thing to count."""
+        answers = self.ask([picture], prompts.THINGS, replies.read_boxes)
+        return [box for boxes in answers for box in boxes]
+
     def steer(self, turn, blocked, heading):
         """Walk toward the target, slower on a turn when something is in the way."""
         if turn is None:
@@ -97,7 +112,7 @@ class Navigator:
             turn = 0
             if self.last_heading is not None:
                 heading = self.last_heading
-        speed = WALK_SPEED - SLOWDOWN * abs(turn) if blocked else WALK_SPEED
+        speed = WALK_SPEED - SLOWDOWN * min(abs(turn), 1) if blocked else WALK_SPEED
         return Order(speed, heading + angle_for(turn))
 
 
@@ -115,11 +130,11 @@ class OneQuestion(Navigator):
         boxes = [answer["box"] for answer in answers]
         if self.is_close(boxes):
             return stand_still(heading, "target close")
-        if self.steer_by == "box":
-            turn = replies.turn_to(boxes)
-        else:
+        blocked = replies.majority(answers, "blocked")
+        if self.steer_by == "number":
             turn = replies.middle_turn([answer["turn"] for answer in answers])
-        return self.steer(turn, replies.majority(answers, "blocked"), heading)
+            return self.steer(turn, blocked, heading)
+        return self.follow(boxes, pictures[-1], blocked, heading)
 
 
 class StepByStep(Navigator):
@@ -142,7 +157,7 @@ class StepByStep(Navigator):
     def approach(self, pictures, blocked, heading):
         """The target is in view: turn toward it, or stop if it's close."""
         path = "blocked" if blocked else "clear"
-        if "box" in (self.steer_by, self.stop_by):
+        if self.steer_by in ("map", "box") or self.stop_by == "box":
             boxes = self.ask_box(pictures, path)
 
         if self.stop_by == "box":
@@ -152,11 +167,9 @@ class StepByStep(Navigator):
         if close:
             return stand_still(heading, "target close")
 
-        if self.steer_by == "box":
-            turn = replies.turn_to(boxes)
-        else:
-            turn = self.ask_turn(pictures, path)
-        return self.steer(turn, blocked, heading)
+        if self.steer_by in ("map", "box"):
+            return self.follow(boxes, pictures[-1], blocked, heading)
+        return self.steer(self.ask_turn(pictures, path), blocked, heading)
 
     def ask_view(self, pictures):
         """Is the target visible, and is something in the way?"""

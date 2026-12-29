@@ -9,7 +9,6 @@ import re
 
 import numpy as np
 
-FULL_TURN = np.radians(45)  # what a turn of 1 means, which is the edge of the picture
 DEAD_ZONE = 0.1  # when Qwen gives the turn, smaller ones count as straight ahead
 WALK_TURNS = {"left": -0.5, "slight_left": -0.15, "straight": 0, "slight_right": 0.15, "right": 0.5}
 SEARCH_TURNS = {"left": -0.3, "slight_left": -0.1, "straight": 0, "slight_right": 0.1, "right": 0.3}
@@ -59,13 +58,21 @@ def read_word(reply, key, turns):
 
 
 def read_box(reply):
-    """The left, top, right and bottom edge of the box around the target, from 0 to 1000."""
-    match = re.search(r'"bbox_2d"\s*:\s*(\[[^\]]*\])', reply)
-    try:
-        left, top, right, bottom = map(int, json.loads(match[1]))
-    except (TypeError, ValueError):  # there's no box, or it isn't four numbers
-        return None
-    return [left, top, right, bottom]
+    """The box around the target, or None."""
+    boxes = read_boxes(reply)
+    return boxes[0] if boxes else None
+
+
+def read_boxes(reply):
+    """Every box in the reply: its left, top, right and bottom edge, from 0 to 1000."""
+    boxes = []
+    for box in re.findall(r'"bbox_2d"\s*:\s*(\[[^\]]*\])', reply):
+        try:
+            left, top, right, bottom = map(int, json.loads(box))
+        except (TypeError, ValueError):  # it isn't four numbers
+            continue
+        boxes.append([left, top, right, bottom])
+    return boxes
 
 
 def read_stop(reply):
@@ -98,19 +105,6 @@ def find_flag(reply, key):
 def majority(answers, field):
     """Whether more than half of the answers say yes. No answers means no."""
     return sum(answer[field] for answer in answers) > len(answers) / 2
-
-
-def turn_to(boxes):
-    """The turn toward the middle of the box, the median if there are several, None without any."""
-    # How far to the side each middle is, from -1 at the left end of the picture to 1 at the right.
-    # The one-question prompt asks for 0, 0, 0, 0 when the target is hidden, so a box without any
-    # width doesn't count.
-    sides = [(left + right) / 1000 - 1 for left, _, right, _ in boxes if left < right]
-    if not sides:
-        return None
-    # The picture is flat and ends at 45 degrees, where things are as far to the side as they are
-    # ahead. So the side is the tangent of the angle, and halfway to the edge is 27 degrees.
-    return float(np.arctan(np.median(sides)) / FULL_TURN)
 
 
 def middle_turn(turns):

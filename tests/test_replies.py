@@ -77,27 +77,16 @@ def test_half_a_box_is_no_answer(box):
     assert replies.read_box(f'{{"bbox_2d": {box}}}') is None
 
 
-def test_an_empty_box_says_nothing_about_the_turn():
-    assert replies.read_box('{"bbox_2d": [0, 0, 0, 0]}') == [0, 0, 0, 0]
-    assert replies.turn_to([[0, 0, 0, 0]]) is None
-    assert replies.turn_to([]) is None
-    assert replies.turn_to([[0, 0, 0, 0], [600, 400, 800, 600]]) > 0
-
-
-def test_the_turn_to_a_box_is_the_angle_to_its_middle():
-    def degrees(left, right):
-        return 45 * replies.turn_to([[left, 400, right, 600]])
-
-    assert degrees(400, 600) == 0
-    assert degrees(990, 1000) == pytest.approx(45, abs=0.5)  # the picture's right edge
-    assert degrees(0, 10) == pytest.approx(-45, abs=0.5)
-    # Halfway to the edge is more than half of 45 degrees, because the picture is flat.
-    assert degrees(740, 760) == pytest.approx(26.57, abs=0.01)
-
-
-def test_the_middle_one_of_three_boxes_counts():
-    boxes = [[600, 0, 800, 9], [0, 0, 10, 9], [500, 0, 700, 9]]
-    assert replies.turn_to(boxes) == replies.turn_to([[500, 0, 700, 9]]) > 0
+def test_reads_every_box_in_a_list():
+    reply = """```json
+[
+	{"bbox_2d": [0, 400, 300, 600], "label": "table"},
+	{"bbox_2d": [471, 525, 693, 681], "label": "cardboard box"}
+]
+```"""
+    assert replies.read_boxes(reply) == [[0, 400, 300, 600], [471, 525, 693, 681]]
+    assert replies.read_boxes(reply[:-40]) == [[0, 400, 300, 600]]  # cut off in the second one
+    assert replies.read_boxes("[]") == []
 
 
 def test_a_tie_is_not_a_majority():

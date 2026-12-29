@@ -113,7 +113,8 @@ def parse_args():
     add("--vlm_bits", type=int, default=16, choices=[16, 8, 4], help="fewer bits use less memory")
     add("--vlm_device", help="device that runs Qwen, the last GPU if left out")
     add("--navigator", default="search_notes", choices=OPTIONS, help="what steers the robot")
-    add("--steer_by", default="box", choices=["box", "number", "word"], help="what gives the turn")
+    steering = ["map", "box", "number", "word"]
+    add("--steer_by", default="map", choices=steering, help="what gives the turn")
     add("--stop_by", default="box", choices=["box", "question"], help="what says that it's close")
     add("--history_size", type=int, default=4, help="history: how many past pictures to show")
     add("--max_search_looks", type=int, default=30, help="search: looks before it gives up")

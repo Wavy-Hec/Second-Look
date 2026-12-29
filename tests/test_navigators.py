@@ -5,6 +5,7 @@ import json
 import numpy as np
 import pytest
 
+from second_look.vlm import prompts
 from second_look.vlm.navigators import make_navigator
 
 STOP_WHEN_HIDDEN = [
@@ -18,6 +19,7 @@ EVERY_KIND = STOP_WHEN_HIDDEN + SEARCH_WHEN_HIDDEN
 STEP_BY_STEP = ["step_by_step", "step_by_step_history", *SEARCH_WHEN_HIDDEN]
 
 PICTURE = np.zeros((8, 8, 3), np.uint8)
+THINGS = prompts.THINGS.format()  # as Qwen gets it
 
 
 class FakeQwen:
@@ -26,15 +28,19 @@ class FakeQwen:
     A test can give it a box and a turn that say different things, to tell which one was used.
     """
 
-    def __init__(self, visible=True, blocked=False, turn=0.0, box=(400, 300, 600, 500)):
+    def __init__(self, visible=True, blocked=False, turn=0.0, box=(400, 300, 600, 500), things=()):
         self.visible = visible
         self.blocked = blocked
         self.turn = turn
         self.box = box
+        self.things = things  # boxes around what else is on the floor
         self.asked = []
 
     def sample(self, images, prompt, times):
         self.asked.append((len(images), prompt))
+        if prompt == THINGS:
+            things = [{"bbox_2d": box, "label": "trash can"} for box in self.things]
+            return [json.dumps(things)] * times
         reply = {
             "target_visible": self.visible,
             "object_blocking": self.blocked,
@@ -47,6 +53,7 @@ class FakeQwen:
 
 CLOSE_BOX = (400, 300, 600, 900)  # down to the lowest fifth of the picture
 FAR_RIGHT = (900, 400, 1000, 500)
+IN_THE_WAY = (400, 400, 600, 600)  # straight ahead, 1.8 m away and 0.72 m wide
 
 
 def start(kind, qwen, **options):
@@ -100,9 +107,10 @@ def test_keeps_going_the_same_way_without_a_box_it_can_read(kind):
 @pytest.mark.parametrize(
     "options, questions",
     [
-        ({}, 2),  # what it sees, and the box
+        ({}, 3),  # what it sees, the target's box, and the boxes of everything else
+        ({"steer_by": "box"}, 2),
         ({"steer_by": "number"}, 3),
-        ({"stop_by": "question"}, 3),
+        ({"stop_by": "question"}, 4),
         ({"steer_by": "number", "stop_by": "question"}, 3),  # no box
     ],
 )
@@ -134,10 +142,43 @@ def test_one_yes_of_three_does_not_stop_the_robot():
 
 @pytest.mark.parametrize("options", [{"steer_by": "number"}, {"stop_by": "question"}])
 @pytest.mark.parametrize("path", ["clear", "blocked"])
-def test_every_later_question_says_whether_the_path_is_clear(options, path):
+def test_every_later_question_about_the_target_says_whether_the_path_is_clear(options, path):
     qwen = FakeQwen(blocked=path == "blocked")
     look(start("step_by_step", qwen, **options))
-    assert all(f"is {path}." in prompt for _, prompt in qwen.asked[1:])
+    later = [prompt for _, prompt in qwen.asked[1:] if prompt != THINGS]
+    assert len(later) == 2
+    assert all(f"is {path}." in prompt for prompt in later)
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_goes_around_what_is_in_the_way(kind):
+    order = look(start(kind, FakeQwen(things=[IN_THE_WAY])))
+    # Its edge is 0.36 m to the side, and the robot keeps another 0.5 m free.
+    assert abs(np.degrees(order.heading)) == pytest.approx(np.degrees(np.arctan(0.86 / 1.8)))
+    assert 0.6 < order.speed < 0.7  # slower than the usual 1 m/s
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_walks_straight_at_it_when_only_the_box_of_the_target_counts(kind):
+    order = look(start(kind, FakeQwen(things=[IN_THE_WAY]), steer_by="box"))
+    assert (order.speed, order.heading) == (1.0, 0.0)
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_keeps_clear_of_a_thing_that_only_one_answer_has(kind):
+    class SeesItOnce(FakeQwen):
+        def sample(self, images, prompt, times):
+            answers = super().sample(images, prompt, times)
+            return ["[]", *answers[1:2], "[]"] if prompt == THINGS else answers
+
+    assert look(start(kind, SeesItOnce(things=[IN_THE_WAY]))).heading != 0
+
+
+def test_never_walks_backwards_however_sharp_the_turn():
+    right_at_its_nose = (300, 400, 900, 1000)
+    order = look(start("step_by_step", FakeQwen(things=[right_at_its_nose])))
+    assert abs(np.degrees(order.heading)) > 45
+    assert order.speed == pytest.approx(0.35)
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
@@ -180,7 +221,8 @@ def test_goes_straight_to_a_box_in_the_middle_of_the_picture(kind):
 def test_slows_down_on_a_turn_when_something_is_in_the_way(kind):
     order = look(start(kind, FakeQwen(blocked=True, turn=1.0), steer_by="number"))
     assert order.speed == pytest.approx(0.35)
-    assert 0.35 < look(start(kind, FakeQwen(blocked=True, box=FAR_RIGHT))).speed < 0.45
+    order = look(start(kind, FakeQwen(blocked=True, box=FAR_RIGHT), steer_by="box"))
+    assert 0.35 < order.speed < 0.45
 
 
 @pytest.mark.parametrize("kind", STOP_WHEN_HIDDEN)
@@ -221,7 +263,7 @@ def test_one_answer_of_three_does_not_stop_the_robot():
 
 def test_history_shows_qwen_the_earlier_pictures():
     qwen = FakeQwen()
-    navigator = start("one_question_history", qwen, history_size=2)
+    navigator = start("one_question_history", qwen, history_size=2, steer_by="box")
     for _ in range(4):
         look(navigator)
     assert [images for images, _ in qwen.asked] == [1, 2, 3, 3]

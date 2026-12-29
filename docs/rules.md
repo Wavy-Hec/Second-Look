@@ -8,22 +8,37 @@ Five times a second (`--look_every 0.2`) the simulation waits while Qwen3-VL-8B 
 
 1. **Can you see the target, and is something in the way?** Majority of three answers. A tie counts as no, and so does anything the answer leaves out.
 2. **Where is the target in the picture?** Three boxes around it.
+3. **Where is everything on the floor?** Three lists of boxes. This question doesn't mention the target, because Qwen then takes other things for it.
 
 The boxes decide two things:
 
-- **Which way to turn.** Toward the middle of the box, the median of three. The picture ends at 45 degrees to each side, but it's flat, so halfway to its edge is 27 degrees, not 22.5. That's the angle from the camera, which is 32 cm in front of the robot's middle. So with a target that's close and off to the side, the robot turns a few degrees too far.
+- **Which way to go.** Toward the middle of the target's box, the median of three, or around what's in the way. The next section has the details.
 - **When to stop.** When two of the three boxes reach into the lowest fifth of the picture, even with something in the way.
 
-It walks at 1 m/s. With something in the way it slows down the more it turns, to 0.35 m/s at the edge of the picture. **Nothing asks Qwen to go around things.** It's told that the path is blocked, but the robot still turns toward the target.
+It walks at 1 m/s. When it goes around something it slows down the more it turns, to 0.35 m/s at 45 degrees.
 
 Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target. A box without any width, such as 0, 0, 0, 0, doesn't count for the turn. Without a box the robot keeps going the way it was last told.
 
 Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), which is why most questions are asked three times. The randomness starts over in every room (`--seed 0`). Squeezing the model with `--vlm_bits 8` or `4` can change its answers, so only compare runs with the same setting.
 
+## How it goes around things
+
+The code makes a small map of the floor from the boxes, new at every look:
+
+1. **Where a thing stands.** A box ends where the thing meets the floor. The camera is 36 cm above the floor and looks straight ahead, so the lower a box ends, the nearer the thing is. At the bottom of the picture it's 36 cm away, and halfway down to there it's 72 cm. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
+2. **What's in the way.** Only things that are nearer than the target. One of the three lists is enough for a thing to count.
+3. **Which ways there are.** Straight to the target, or past the left or right edge of any thing, with 50 cm to spare. The robot itself reaches 22 cm to each side.
+4. **Which one it takes.** Out of the ways that stay 50 cm clear of everything, the one closest to the direction of the target.
+
+The picture ends at 45 degrees to each side, but it's flat, so halfway to its edge is 27 degrees, not 22.5. All angles are from the camera, which is 32 cm in front of the robot's middle. So with a target that's close and off to the side, the robot turns a few degrees too far.
+
+The map forgets a thing as soon as it leaves the picture, even if the robot is still next to it. The 50 cm have to be enough for that. And it's only used while the target is in view, not when the robot is searching.
+
 ## Other ways to turn and stop
 
-Before, Qwen gave the turn itself. In a quick try it was much better at saying where something is than which way to turn, so now the code works out the turn. One rule changed with it. The navigators that ask step by step used to walk on while something was in the way, even right next to the target, and now they stop. The old questions are still there to compare with:
+Before, Qwen gave the turn itself. In a quick try it was much better at saying where something is than which way to turn, so now the code works out the turn. One more rule changed with it. The navigators that ask step by step used to walk on while something was in the way, even right next to the target, and now they stop. The old questions are still there to compare with:
 
+- `--steer_by box` leaves out question 3 and walks straight at the target's box, whatever is in the way.
 - `--steer_by number` asks Qwen for a turn from -1 (left) to 1 (right), and cuts off anything beyond that. A turn of 1 is 45 degrees, but Qwen isn't told that. Median of three. Below 0.1 counts as straight on, and the robot keeps the heading it was last given.
 - `--steer_by word` asks for one of five words. Left and right count as 0.5, the slight ones as 0.15.
 - `--stop_by question` asks whether to stop, and tells Qwen that means within about 1 meter. Two of three answers have to say yes.
@@ -34,15 +49,15 @@ They all use the same camera and the same walk. `--navigator` picks one.
 
 | `--navigator` | What it remembers | If it can't see the target | Old name |
 |---|---|---|---|
-| `one_question` | Nothing. Asks everything at once | Stops | `huggingface` |
+| `one_question` | Nothing. Asks questions 1 and 2 at once | Stops | `huggingface` |
 | `one_question_history` | The last 4 pictures | Stops | `history_single` |
-| `step_by_step` | Nothing. Asks the two questions above | Stops | `twopass` |
+| `step_by_step` | Nothing. Asks questions 1 and 2 one after the other | Stops | `twopass` |
 | `step_by_step_history` | The last 4 pictures | Stops | `history` |
 | `search_pictures` | The last 4 pictures without the target | Looks around | `search` |
 | `search_notes` (default) | Notes on where it has looked and where it last saw the target | Looks around | `search_structured` |
 
 - The first two ask for a turn even when the box decides it, and throw out an answer if its turn or its box can't be read. With none left, the robot stops.
-- With `step_by_step_history`, the question for a turn or a word still gets only the current picture.
+- Question 3 is the same for all six and only gets the current picture. With `step_by_step_history`, that also goes for the question for a turn or a word.
 - `--history_size` changes the 4. For `search_pictures` it counts the current picture too.
 - `--steer_by word` and `--stop_by question` need a navigator that asks step by step. That's all but the first two.
 

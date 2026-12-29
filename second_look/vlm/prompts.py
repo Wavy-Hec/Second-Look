@@ -170,6 +170,12 @@ Output its bounding box as [x1, y1, x2, y2] in a 0-1000 coordinate grid (top-lef
 Return only JSON:
 {{"bbox_2d": [x1, y1, x2, y2]}}"""
 
+# This one doesn't mention the target. When it did, Qwen took other things for the target, and it
+# left out what stood in front of the target when it was told to leave out the target itself.
+THINGS = """Locate all furniture and other objects that stand on the floor. \
+Report their 2D bounding boxes in JSON format: \
+[{{"bbox_2d": [x1, y1, x2, y2], "label": "name"}}, ...]"""
+
 STOP = """You are guiding a robot toward the {target}.
 
 The {target} is visible and the path is {path}.

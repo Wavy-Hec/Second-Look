@@ -2,13 +2,14 @@
 
 import json
 
+import mujoco
 import numpy as np
 import pytest
 
 from second_look import rooms
 from second_look.go2 import Go2
-from second_look.vlm import evaluate
-from second_look.vlm.navigators import Order
+from second_look.vlm import evaluate, prompts
+from second_look.vlm.navigators import Order, make_navigator
 
 if not rooms.FOLDER.exists():
     pytest.skip("needs the rooms, see jobs/get_rooms.sh", allow_module_level=True)
@@ -82,6 +83,46 @@ def test_the_navigator_gets_the_newest_picture_and_heading():
     run("chair_05", Turns(None), seconds=1)
     assert np.all(np.diff(Turns.headings) > np.radians(3))
     assert all((a != b).any() for a, b in zip(Turns.pictures, Turns.pictures[1:], strict=False))
+
+
+class PerfectEyes:
+    """Stands in for Qwen and gets every box right, because it asks the simulator."""
+
+    def __init__(self, target):
+        self.target = target
+
+    def make_dog(self, model):
+        self.dog = Go2(model)
+        self.eyes = mujoco.Renderer(model, 160, 160)
+        self.eyes.enable_segmentation_rendering()  # each pixel says which shape it shows
+        return self.dog
+
+    def sample(self, images, prompt, times):
+        boxes = self.boxes()
+        if prompt == prompts.THINGS.format():
+            answer = [{"bbox_2d": box, "label": thing} for thing, box in boxes.items()]
+        else:
+            answer = {"target_visible": self.target in boxes, "bbox_2d": boxes.get(self.target)}
+        return [json.dumps(answer)] * times
+
+    def boxes(self):
+        self.eyes.update_scene(self.dog.data, camera="egocentric_cam")
+        shapes = self.eyes.render()[:, :, 0]
+        things = np.where(shapes < 0, 0, self.dog.owner[shapes])  # 0 is the room itself
+        boxes = {}
+        for thing in set(things.flat) - {0, self.dog.me}:
+            rows, columns = np.nonzero(things == thing)
+            edges = columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
+            boxes[self.dog.model.body(thing).name] = [int(edge * 1000 / 160) for edge in edges]
+        return boxes
+
+
+@pytest.mark.parametrize("steer_by, outcome", [("map", "reached"), ("box", "bumped")])
+def test_goes_around_what_is_in_the_way(steer_by, outcome, monkeypatch):
+    qwen = PerfectEyes("table_target")
+    monkeypatch.setattr(evaluate, "Go2", qwen.make_dog)
+    result = run("table_07", make_navigator("search_notes", qwen, steer_by=steer_by))
+    assert result["outcome"] == outcome
 
 
 def test_runs_out_of_time():
