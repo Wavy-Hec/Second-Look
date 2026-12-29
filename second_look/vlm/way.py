@@ -83,9 +83,9 @@ def side_of(box):
 
 
 def fills_view(box):
-    """Whether a box goes from the left end of the picture to the right, and up to the top.
+    """Whether a box goes from the left end of the picture to the right end, and up to the top.
 
-    Nothing could be seen past a thing like that. So if Qwen sees the target, the box is wrong.
+    The walls of a room do that. A solid thing in front of the target would hide it.
     """
     left, top, right, _ = box
     return left < 10 and top < 10 and right > 990
