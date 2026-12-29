@@ -76,4 +76,4 @@ If the code crashes in a room, the outcome is `error` and the evaluation goes on
 
 ## What to compare with
 
-`--navigator straight` uses no Qwen. It knows where the target is, walks straight there and stops within 1 m. It reaches the target in all 40 rooms with a clear path and bumps into something in most of the other 20. So those 20 are the ones that take real steering. No room starts within 1 m of the target, so standing still never scores.
+`--navigator straight` uses no Qwen. It knows where the target is, walks straight there and stops within 1 m. It reaches the target in 41 of the 60 rooms: all 40 with a clear path, and `table_10`, where it just fits past a trash can. In the other 19 it bumps into what's in the way, so those are the ones that take real steering. No room starts within 1 m of the target, so standing still never scores.

@@ -66,7 +66,7 @@ bash jobs/train_walk.sh
 
 This saves `outputs/walk.npz`, then measures it next to the one in `models/` and draws a chart. The dashed line is what was asked for. If yours stays closer to it, copy it to `models/go2_walk.npz`.
 
-Without a GPU, on 4 CPU cores, it takes the better part of an hour. I haven't timed it on an RTX 5080 yet.
+The policy in `models/` took 49 minutes on 4 CPU cores without a GPU. That was with MuJoCo 4.2.0, which is about twice as fast at this as the 3.2.7 that `setup.sh` installs. I haven't timed it on an RTX 5080 yet.
 
 ## The old walk
 
