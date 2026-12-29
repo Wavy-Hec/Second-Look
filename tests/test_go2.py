@@ -89,7 +89,8 @@ def ground_with(shape, size, position, turned=0):
     spec = rooms.empty_ground()
     half = np.radians(turned) / 2
     thing = spec.worldbody.add_body(name="thing", pos=position)
-    thing.add_geom(type=shape, size=size, quat=[np.cos(half), 0, 0, np.sin(half)])
+    turn = [np.cos(half), 0, 0, np.sin(half)]
+    thing.add_geom(type=shape, size=size, quat=turn, rgba=[1, 0, 0, 1])
     return spec.compile()
 
 
@@ -116,7 +117,27 @@ def test_remembers_a_bump_after_walking_away(room):
     assert dog.touched == {"chair_target"}
 
 
-def test_sees_the_room_from_its_head(room):
-    picture = go2.Go2(room).look()
-    assert picture.shape == (336, 336, 3)
-    assert picture.std() > 10  # not one flat color
+def test_sees_what_is_in_front_of_it():
+    ground = ground_with(mujoco.mjtGeom.mjGEOM_BOX, [0.1, 0.1, 0.3], [2, 0, 0.3])  # a red box
+    picture = go2.Go2(ground).look().astype(int)
+    assert picture.shape == (320, 320, 3)
+    red = picture[:, :, 0] - picture[:, :, 1] > 60
+    assert red[:, 140:180].any()
+    assert not red[:, :100].any() and not red[:, 220:].any()
+    looking_away = go2.Go2(ground, heading=np.pi).look().astype(int)
+    assert not (looking_away[:, :, 0] - looking_away[:, :, 1] > 60).any()
+
+
+def test_knows_when_it_fell(room):
+    dog = go2.Go2(room)
+    assert not dog.fell
+    dog.data.qpos[2] = 0.15
+    assert dog.fell
+
+
+def test_feels_after_every_step_of_the_physics(monkeypatch):
+    dog = go2.Go2(rooms.empty_ground().compile())
+    felt = []
+    monkeypatch.setattr(dog, "feel", lambda: felt.append(dog.data.time))
+    dog.move(np.zeros(2))
+    assert len(felt) == 10  # once for every 0.002 seconds of physics

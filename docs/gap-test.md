@@ -47,7 +47,7 @@ Models often follow text over a picture they can read, and [this has been shown]
    My first pictures failed. The bright room behind the low wall showed on both sides, so now the wall is as tall as the room. Asking about an "opening" on one "side" also worked better than a "gap" at one "end".
 2. **Ask the questions** on one RTX 5080, with Qwen3-VL-8B at 8 bits, then Qwen3-VL-4B at full precision if it passes step 1. The full 8B model needs 17.5 GB and the card has 16. This step is built too: `bash jobs/ask_gap.sh --vlm_bits 8`. It saves every answer and scores nothing.
 3. **Make one chart:** four ways to use the notes, three rooms.
-4. **Walk it** for a short clip, if there's something to show.
+4. **Walk it** for a short clip, if there's something to show. The pictures are taken from 31 cm up, where the old walk carried the camera. The new one carries it at 36, so the pictures and the answers have to be made again first.
 
 I'll write the take-back rule and the scoring myself, because the result rests on them. The pictures and the questions are in their own small folder, `vlmrl/gap_test`.
 

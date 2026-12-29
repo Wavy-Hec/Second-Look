@@ -43,6 +43,10 @@ def test_no_answer_when_there_is_none_to_read(reply):
     assert [read(reply) for read in readers] == [None] * len(readers)
 
 
+def test_a_turn_that_is_not_a_number_is_no_answer():
+    assert replies.read_turn('{"heading_change": NaN}') is None
+
+
 def test_turns_stay_between_full_left_and_full_right():
     assert replies.read_turn('{"heading_change": -3}') == -1
     assert replies.read_turn('{"heading_change": 0.25}') == 0.25

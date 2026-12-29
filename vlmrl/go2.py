@@ -13,7 +13,7 @@ import mujoco
 import numpy as np
 
 POLICY = Path(__file__).parents[1] / "models/go2_walk.npz"
-PICTURE = 336  # pixels, the width and height of a look
+PICTURE = 320  # pixels, the width and height of a look. Qwen would shrink a bigger one to this
 
 # How the policy moves the legs. It was trained with these, so changing one means training again.
 LEGS = ("FL", "FR", "RL", "RR")  # front left, front right, rear left, rear right
@@ -82,6 +82,13 @@ def elu(x):
     return np.where(x > 0, x, np.expm1(np.minimum(x, 0)))
 
 
+def act(net, seen):
+    """The policy: from what it sees to an action for each joint."""
+    hidden = elu(seen @ net["w0"] + net["b0"])
+    hidden = elu(hidden @ net["w1"] + net["b1"])
+    return np.clip(hidden @ net["w2"] + net["b2"], -LIMIT, LIMIT)
+
+
 class Go2:
     def __init__(self, model, x=0.0, y=0.0, heading=0.0, policy=POLICY):
         use_springs(model)
@@ -121,18 +128,17 @@ class Go2:
 
     def move(self, order):
         """One decision of the policy, and the 0.02 seconds that follow."""
-        data, net = self.data, self.net
+        data = self.data
         angles, speeds = data.qpos[self.angle_spots], data.qvel[self.speed_spots]
         seen = observe(
             data.qpos[3:7], data.qvel[3:6], order, angles, speeds, self.action, self.clock
         )
-        hidden = elu(seen @ net["w0"] + net["b0"])
-        hidden = elu(hidden @ net["w1"] + net["b1"])
-        self.action = np.clip(hidden @ net["w2"] + net["b2"], -LIMIT, LIMIT)
+        self.action = act(self.net, seen)
         data.ctrl[self.motor_spots] = STAND + REACH * self.action
-        mujoco.mj_step(self.model, data, round(DECISION / self.model.opt.timestep))
+        for _ in range(round(DECISION / self.model.opt.timestep)):
+            mujoco.mj_step(self.model, data)
+            self.feel()
         self.clock = (self.clock + TROT * DECISION) % 1
-        self.feel()
 
     def feel(self):
         """Add what it's touching right now to `touched`, except the floor."""
@@ -161,6 +167,8 @@ class Go2:
         to_thing = thing.xmat.reshape(3, 3).T  # turns a direction in the room into the thing's own
         corners = []
         for shape in np.flatnonzero(self.owner == thing.id):
+            if self.model.geom_type[shape] == mujoco.mjtGeom.mjGEOM_MESH:
+                raise ValueError(f"{name} has a mesh, and this can't measure those")
             middle = to_thing @ (self.data.geom_xpos[shape] - thing.xpos)
             tilt = to_thing @ self.data.geom_xmat[shape].reshape(3, 3)
             # Half the size of the straight box that the tilted shape just fits in.

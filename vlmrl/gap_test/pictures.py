@@ -16,7 +16,7 @@ import numpy as np
 from PIL import Image
 
 FOLDER = Path("outputs/gap_test")
-SIZE = 336  # pixels, the same as the robot's camera
+SIZE = 336  # pixels. Qwen shrinks it to 320
 
 # Meters. x points ahead of the robot and y to its left.
 WALL_AWAY = 2.5  # from the usual starting spot
@@ -24,7 +24,7 @@ HALF_WIDTH = 1.7  # from the middle of the room to either side
 WALL_HEIGHT = 1.0
 GAP = 1.2
 CAMERA_AHEAD = 0.32  # of the middle of the robot's body
-CAMERA_HEIGHT = 0.31
+CAMERA_HEIGHT = 0.31  # meters, where the old walk carried the camera
 
 COLORS = {
     "blue": "0.16 0.36 0.62",

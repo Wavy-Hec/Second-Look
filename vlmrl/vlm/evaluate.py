@@ -8,6 +8,7 @@ Saves one results.json in --output_dir, and what the robot saw on each run as a 
 
 import argparse
 import json
+import shutil
 import subprocess
 import traceback
 from collections import Counter
@@ -17,7 +18,7 @@ from pathlib import Path
 import numpy as np
 
 from vlmrl.go2 import DECISION, PICTURE, Go2
-from vlmrl.rooms import choose_rooms, load_room, read_room
+from vlmrl.rooms import FOLDER, choose_rooms, load_room, read_room
 from vlmrl.vlm.navigators import WALK_SPEED, Order, make_navigator
 from vlmrl.vlm.qwen import MODEL, Qwen
 
@@ -39,7 +40,9 @@ def straight_to(target, dog):
     """The order of someone who knows where the target is and walks straight at it."""
     ahead, left = dog.data.body(target).xpos[:2] - dog.position
     close = dog.distance_to(target) <= REACHED
-    return Order(0.0 if close else WALK_SPEED, np.arctan2(left, ahead), stop=close)
+    if close:
+        return Order(0.0, dog.heading, stop="target close")
+    return Order(WALK_SPEED, np.arctan2(left, ahead))
 
 
 def run(room, navigator, time_limit=20, look_every=0.2):
@@ -82,6 +85,7 @@ def run(room, navigator, time_limit=20, look_every=0.2):
         "distance": round(distance, 3),  # meters to the edge of the target
         "seconds": round(len(pictures) * look_every, 2),
         "touched": sorted(dog.touched),
+        "why_stopped": order.stop,  # empty if it was still going
     }
     return result, pictures
 
@@ -90,7 +94,7 @@ def save_video(pictures, look_every, path):
     """Hand the pictures to ffmpeg, which makes an mp4 that browsers can play."""
     settings = f"-f rawvideo -pix_fmt rgb24 -s {PICTURE}x{PICTURE} -r {1 / look_every} -i -"
     command = ["ffmpeg", "-y", "-loglevel", "error", *settings.split(), "-pix_fmt", "yuv420p"]
-    subprocess.run([*command, str(path)], input=np.stack(pictures).tobytes(), check=True)
+    subprocess.run([*command, str(path)], input=np.stack(pictures).tobytes())
 
 
 def parse_args():
@@ -133,19 +137,25 @@ def build_navigator(args):
     )
 
 
-def git_commit():
-    """The version of the code, ending in -dirty if it has uncommitted changes."""
-    describe = "git describe --always --dirty --abbrev=40"
-    # Through a shell, a machine without git only gives an empty answer.
-    return subprocess.run(describe, shell=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+def commit_of(folder):
+    """The version of the code in a folder, ending in -dirty if it has uncommitted changes."""
+    command = ["git", "-C", str(folder), "describe", "--always", "--dirty", "--abbrev=40"]
+    return subprocess.run(command, stdout=subprocess.PIPE, text=True).stdout.strip()
 
 
 def main():
     args = parse_args()
+    if shutil.which("ffmpeg") is None:
+        raise SystemExit("Install ffmpeg first, it makes the videos")
     rooms = choose_rooms(args.rooms)
     navigator = build_navigator(args)
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    settings = {**vars(args), "output_dir": str(args.output_dir), "git_commit": git_commit()}
+    settings = {
+        **vars(args),
+        "output_dir": str(args.output_dir),
+        "code_commit": commit_of("."),
+        "rooms_commit": commit_of(FOLDER),
+    }
 
     results = {}
     for number, room in enumerate(rooms, 1):
