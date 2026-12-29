@@ -24,15 +24,14 @@ from vlmrl.vlm.qwen import MODEL, Qwen
 
 REACHED = 1.0  # meters from the middle of the robot to the nearest edge of the target
 STOP_TIME = 1.0  # seconds of saying stop that end a run
-THREE_QUESTIONS = ["turn_words", "ask_stop"]  # options of every navigator that asks three
 OPTIONS = {  # the ones each navigator takes
     "straight": [],
-    "one_question": [],
-    "one_question_history": ["history_size"],
-    "three_questions": THREE_QUESTIONS,
-    "three_questions_history": [*THREE_QUESTIONS, "history_size"],
-    "search_pictures": [*THREE_QUESTIONS, "history_size", "max_search_looks"],
-    "search_notes": [*THREE_QUESTIONS, "max_search_looks", "empty_notes", "keep_notes"],
+    "one_question": ["steer_by"],
+    "one_question_history": ["steer_by", "history_size"],
+    "step_by_step": ["steer_by", "stop_by"],
+    "step_by_step_history": ["steer_by", "stop_by", "history_size"],
+    "search_pictures": ["steer_by", "stop_by", "history_size", "max_search_looks"],
+    "search_notes": ["steer_by", "stop_by", "max_search_looks", "empty_notes", "keep_notes"],
 }
 
 
@@ -114,8 +113,8 @@ def parse_args():
     add("--vlm_bits", type=int, default=16, choices=[16, 8, 4], help="fewer bits use less memory")
     add("--vlm_device", help="device that runs Qwen, the last GPU if left out")
     add("--navigator", default="search_notes", choices=OPTIONS, help="what steers the robot")
-    add("--turn_words", action="store_true", help="three questions: ask for a word, not a number")
-    add("--ask_stop", action="store_true", help="three questions: ask whether to stop, not where")
+    add("--steer_by", default="box", choices=["box", "number", "word"], help="what gives the turn")
+    add("--stop_by", default="box", choices=["box", "question"], help="what says that it's close")
     add("--history_size", type=int, default=4, help="history: how many past pictures to show")
     add("--max_search_looks", type=int, default=30, help="search: looks before it gives up")
     add("--empty_notes", action="store_true", help="search_notes: tell Qwen there are no notes")
@@ -124,6 +123,8 @@ def parse_args():
     decisions = args.look_every / DECISION
     if abs(decisions - round(decisions)) > 1e-6:
         parser.error(f"--look_every has to be a multiple of {DECISION}")
+    if args.steer_by == "word" and args.navigator.startswith("one_question"):
+        parser.error("--steer_by word needs a navigator that asks step by step")
     return args
 
 

@@ -28,10 +28,10 @@ def make_navigator(name, qwen, **options):
         return OneQuestion(qwen, history_size=0, **options)
     if name == "one_question_history":
         return OneQuestion(qwen, **options)
-    if name == "three_questions":
-        return ThreeQuestions(qwen, history_size=0, **options)
-    if name == "three_questions_history":
-        return ThreeQuestions(qwen, **options)
+    if name == "step_by_step":
+        return StepByStep(qwen, history_size=0, **options)
+    if name == "step_by_step_history":
+        return StepByStep(qwen, **options)
     if name == "search_pictures":
         return PictureSearch(qwen, **options)
     if name == "search_notes":
@@ -60,9 +60,10 @@ def stand_still(heading, reason):
 class Navigator:
     """What all navigators share. Each one adds a `decide` method that returns an order."""
 
-    def __init__(self, qwen, history_size=4):
+    def __init__(self, qwen, history_size=4, steer_by="box"):
         self.qwen = qwen
         self.past_pictures = deque(maxlen=history_size)
+        self.steer_by = steer_by  # Qwen's box around the target, or a turn that it gives itself
 
     def start(self, target):
         """Forget everything and set what to look for, such as "cardboard box"."""
@@ -84,6 +85,10 @@ class Navigator:
         print("Qwen:", texts)
         return [answer for answer in map(read, texts) if answer is not None]
 
+    def is_close(self, boxes):
+        """Whether two of the three boxes reach into the lowest fifth of the picture."""
+        return sum(bottom >= replies.CLOSE for _, _, _, bottom in boxes) > SAMPLES / 2
+
     def steer(self, turn, blocked, heading):
         """Walk toward the target, slower on a turn when something is in the way."""
         speed = WALK_SPEED - SLOWDOWN * abs(turn) if blocked else WALK_SPEED
@@ -104,23 +109,26 @@ class OneQuestion(Navigator):
         answers = self.ask(pictures, prompt, replies.read_everything)
         if not replies.majority(answers, "visible"):
             return stand_still(heading, "target out of view")
-        if replies.majority(answers, "close"):
+        boxes = [answer["box"] for answer in answers]
+        if self.is_close(boxes):
             return stand_still(heading, "target close")
-        turn = replies.middle_turn([answer["turn"] for answer in answers])
+        if self.steer_by == "box":
+            turn = replies.turn_to(boxes)
+        else:
+            turn = replies.middle_turn([answer["turn"] for answer in answers])
         return self.steer(turn, replies.majority(answers, "blocked"), heading)
 
 
-class ThreeQuestions(Navigator):
-    """`three_questions`: ask what is in view, then which way to turn, then whether to stop.
+class StepByStep(Navigator):
+    """`step_by_step`: ask what is in view first, then where the target is in the picture.
 
-    `three_questions_history` adds the last few pictures to the first and last question. Both stop
-    when the target is out of view.
+    `step_by_step_history` adds the last few pictures to both. Both stop when the target is out of
+    view.
     """
 
-    def __init__(self, qwen, turn_words=False, ask_stop=False, **options):
+    def __init__(self, qwen, stop_by="box", **options):
         super().__init__(qwen, **options)
-        self.turn_words = turn_words  # ask for the turn as a word, not a number
-        self.ask_stop = ask_stop  # ask whether to stop, not where the target is
+        self.stop_by = stop_by  # how low the box reaches, or a question of its own
 
     def decide(self, pictures, heading):
         visible, blocked = self.ask_view(pictures)
@@ -129,10 +137,13 @@ class ThreeQuestions(Navigator):
         return self.approach(pictures, blocked, heading)
 
     def approach(self, pictures, blocked, heading):
-        """The target is in view: turn toward it, or stop if it's close and the way is clear."""
-        turn = self.ask_turn(pictures[-1], blocked)
-        if not blocked and self.is_close(pictures):
+        """The target is in view: turn toward it, or stop if it's close."""
+        path = "blocked" if blocked else "clear"
+        boxes = self.ask_box(pictures, path) if "box" in (self.steer_by, self.stop_by) else []
+        close = self.is_close(boxes) if self.stop_by == "box" else self.ask_close(pictures, path)
+        if close:
             return stand_still(heading, "target close")
+        turn = replies.turn_to(boxes) if self.steer_by == "box" else self.ask_turn(pictures, path)
         return self.steer(turn, blocked, heading)
 
     def ask_view(self, pictures):
@@ -141,28 +152,27 @@ class ThreeQuestions(Navigator):
         answers = self.ask(pictures, prompt, replies.read_view)
         return replies.majority(answers, "visible"), replies.majority(answers, "blocked")
 
-    def ask_turn(self, picture, blocked):
-        prompt, read = prompts.TURN, replies.read_turn
-        if self.turn_words:
-            prompt, read = prompts.TURN_WORD, replies.read_walk_word
-        turns = self.ask([picture], prompt, read, path="blocked" if blocked else "clear")
-        return replies.middle_turn(turns)
+    def ask_box(self, pictures, path):
+        prompt = prompts.BOX if len(pictures) == 1 else prompts.BOX_HISTORY
+        return self.ask(pictures, prompt, replies.read_box, path=path)
 
-    def is_close(self, pictures):
-        alone = len(pictures) == 1
-        if self.ask_stop:
-            prompt = prompts.STOP if alone else prompts.STOP_HISTORY
-            votes = self.ask(pictures, prompt, replies.read_stop)
-        else:
-            prompt = prompts.BOX if alone else prompts.BOX_HISTORY
-            votes = self.ask(pictures, prompt, replies.read_close)
+    def ask_close(self, pictures, path):
+        prompt = prompts.STOP if len(pictures) == 1 else prompts.STOP_HISTORY
+        votes = self.ask(pictures, prompt, replies.read_stop, path=path)
         return sum(votes) > SAMPLES / 2  # a reply that can't be read is a vote to keep walking
 
+    def ask_turn(self, pictures, path):
+        """The turn that Qwen gives itself, going by the current picture."""
+        prompt, read = prompts.TURN, replies.read_turn
+        if self.steer_by == "word":
+            prompt, read = prompts.TURN_WORD, replies.read_walk_word
+        return replies.middle_turn(self.ask(pictures[-1:], prompt, read, path=path))
 
-class PictureSearch(ThreeQuestions):
+
+class PictureSearch(StepByStep):
     """`search_pictures`: when the target is out of view, search from the last few pictures.
 
-    Otherwise it's like `three_questions`. The turns add up from where the search began, to at most
+    Otherwise it's like `step_by_step`. The turns add up from where the search began, to at most
     half a circle either way. Here history_size counts the current picture too.
     """
 
@@ -195,10 +205,10 @@ class PictureSearch(ThreeQuestions):
         return Order(SEARCH_SPEED, self.search_start + self.turned)
 
 
-class NoteSearch(ThreeQuestions):
+class NoteSearch(StepByStep):
     """`search_notes`: when the target is out of view, search from written notes.
 
-    Otherwise it's like `three_questions`. The notes say which ways the robot has faced, and which
+    Otherwise it's like `step_by_step`. The notes say which ways the robot has faced, and which
     way it faced when it last saw the target. If it faces that way again and the target isn't there,
     that note is crossed out. keep_notes=True keeps it, and empty_notes=True tells Qwen that there
     are no notes.

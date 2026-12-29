@@ -36,7 +36,7 @@ def test_no_answer_when_there_is_none_to_read(reply):
         replies.read_turn,
         replies.read_walk_word,
         replies.read_search_word,
-        replies.read_close,
+        replies.read_box,
         replies.read_stop,
         replies.read_everything,
     ]
@@ -57,9 +57,44 @@ def test_the_same_word_means_a_smaller_turn_in_a_search():
     assert replies.read_search_word('{"action": "right"}') == 0.3
 
 
-def test_close_when_the_box_reaches_the_lowest_fifth_of_the_picture():
-    assert replies.read_close('{"bbox_2d": [400, 300, 600, 800]}') is True
-    assert replies.read_close('{"bbox_2d": [400, 300, 600, 799]}') is False
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"bbox_2d": [400, 300, 600, 800]}',
+        '```json\n{\n    "bbox_2d": [400, 300, 600, 800]\n}\n```',
+        'The chair is here: {"bbox_2d": [400, 300, 600, 800]',
+    ],
+)
+def test_reads_a_box_however_it_is_wrapped(reply):
+    assert replies.read_box(reply) == [400, 300, 600, 800]
+
+
+@pytest.mark.parametrize("box", ["[1, 2, 3]", "[]", "null"])
+def test_half_a_box_is_no_answer(box):
+    assert replies.read_box(f'{{"bbox_2d": {box}}}') is None
+
+
+def test_an_empty_box_says_nothing_about_the_turn():
+    assert replies.read_box('{"bbox_2d": [0, 0, 0, 0]}') == [0, 0, 0, 0]
+    assert replies.turn_to([[0, 0, 0, 0]]) == 0
+    assert replies.turn_to([[0, 0, 0, 0], [600, 400, 800, 600]]) > 0
+
+
+def test_the_turn_to_a_box_is_the_angle_to_its_middle():
+    def degrees(left, right):
+        return 45 * replies.turn_to([[left, 400, right, 600]])
+
+    assert degrees(400, 600) == 0
+    assert degrees(990, 1000) == pytest.approx(45, abs=0.5)  # the picture's right edge
+    assert degrees(0, 10) == pytest.approx(-45, abs=0.5)
+    # Halfway to the edge is less than half of 45 degrees to the side, because the picture is flat.
+    assert degrees(740, 760) == pytest.approx(26.57, abs=0.01)
+
+
+def test_the_middle_one_of_three_boxes_counts():
+    boxes = [[400, 0, 600, 9], [500, 0, 700, 9], [0, 0, 10, 9]]
+    assert replies.turn_to(boxes) == replies.turn_to([[400, 0, 600, 9]])
+    assert replies.turn_to([]) == 0
 
 
 def test_a_tie_is_not_a_majority():

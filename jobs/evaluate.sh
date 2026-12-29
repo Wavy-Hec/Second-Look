@@ -1,7 +1,7 @@
 #!/bin/bash
 # Let Qwen steer the robot to the target in each room, all rooms by default:
 #   bash jobs/evaluate.sh --vlm_bits 8 --rooms chair_01,couch_03
-#   sbatch jobs/evaluate.sh --navigator three_questions_history --history_size 3
+#   sbatch jobs/evaluate.sh --navigator step_by_step_history --history_size 3
 #SBATCH --job-name=evaluate
 #SBATCH --output=logs/%x_%j.out
 #SBATCH --error=logs/%x_%j.err

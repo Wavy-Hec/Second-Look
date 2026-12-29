@@ -10,23 +10,27 @@ from vlmrl.vlm.navigators import make_navigator
 STOP_WHEN_HIDDEN = [
     "one_question",
     "one_question_history",
-    "three_questions",
-    "three_questions_history",
+    "step_by_step",
+    "step_by_step_history",
 ]
 SEARCH_WHEN_HIDDEN = ["search_pictures", "search_notes"]
 EVERY_KIND = STOP_WHEN_HIDDEN + SEARCH_WHEN_HIDDEN
+STEP_BY_STEP = ["step_by_step", "step_by_step_history", *SEARCH_WHEN_HIDDEN]
 
 PICTURE = np.zeros((8, 8, 3), np.uint8)
 
 
 class FakeQwen:
-    """Gives one answer with every field in it, and remembers what it was asked."""
+    """Gives one answer with every field in it, and remembers what it was asked.
 
-    def __init__(self, visible=True, blocked=False, turn=0.0, box_bottom=500):
+    Its box and its turn say different things, so the tests can tell which one was used.
+    """
+
+    def __init__(self, visible=True, blocked=False, turn=0.0, box=(400, 300, 600, 500)):
         self.visible = visible
         self.blocked = blocked
         self.turn = turn
-        self.box_bottom = box_bottom
+        self.box = box
         self.asked = []
 
     def sample(self, images, prompt, times):
@@ -35,10 +39,14 @@ class FakeQwen:
             "target_visible": self.visible,
             "object_blocking": self.blocked,
             "heading_change": self.turn,
-            "bbox_2d": [400, 300, 600, self.box_bottom],
+            "bbox_2d": list(self.box),
             "action": "left" if self.turn < 0 else "straight",
         }
         return [json.dumps(reply)] * times
+
+
+CLOSE_BOX = (400, 300, 600, 900)  # down to the lowest fifth of the picture
+FAR_RIGHT = (900, 400, 1000, 500)
 
 
 def start(kind, qwen, **options):
@@ -52,24 +60,93 @@ def look(navigator, heading_deg=0):
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
-def test_walks_toward_a_target_it_can_see(kind):
-    order = look(start(kind, FakeQwen(turn=0.5)), heading_deg=90)
+def test_turns_to_where_the_box_is_in_the_picture(kind):
+    # The picture ends 45 degrees to the right, so a box in its middle there is almost that far.
+    order = look(start(kind, FakeQwen(turn=-1, box=FAR_RIGHT)), heading_deg=90)
     assert order.speed == 1.0
-    assert np.degrees(order.heading) == pytest.approx(90 - 22.5)
+    assert np.degrees(order.heading) == pytest.approx(90 - 42, abs=0.1)
     assert not order.stop
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
+def test_can_still_steer_by_the_number_qwen_gives(kind):
+    order = look(start(kind, FakeQwen(turn=0.5, box=FAR_RIGHT), steer_by="number"), heading_deg=90)
+    assert np.degrees(order.heading) == pytest.approx(90 - 22.5)
+
+
+@pytest.mark.parametrize("kind", STEP_BY_STEP)
+def test_can_steer_by_a_word(kind):
+    class Words(FakeQwen):
+        def sample(self, images, prompt, times):
+            replies = super().sample(images, prompt, times)
+            return [
+                reply.replace('"heading_change": 0.0', '"heading_change": "left"')
+                for reply in replies
+            ]
+
+    order = look(start(kind, Words(box=FAR_RIGHT), steer_by="word"))
+    assert np.degrees(order.heading) == pytest.approx(22.5)
+
+
+@pytest.mark.parametrize("kind", STEP_BY_STEP)
+def test_keeps_going_the_same_way_without_a_box_it_can_read(kind):
+    qwen = FakeQwen(box=FAR_RIGHT)
+    navigator = start(kind, qwen)
+    first = look(navigator)
+    qwen.box = ()
+    assert look(navigator, heading_deg=-10).heading == first.heading
+
+
+@pytest.mark.parametrize(
+    "options, questions",
+    [
+        ({}, 2),  # what it sees, and the box
+        ({"steer_by": "number"}, 3),
+        ({"stop_by": "question"}, 3),
+        ({"steer_by": "number", "stop_by": "question"}, 3),  # no box
+    ],
+)
+def test_asks_no_question_it_does_not_use(options, questions):
+    qwen = FakeQwen()
+    look(start("step_by_step", qwen, **options))
+    assert len(qwen.asked) == questions
+
+
+def test_stops_by_the_question_when_told_to():
+    class SaysStop(FakeQwen):
+        def sample(self, images, prompt, times):
+            super().sample(images, prompt, times)
+            return (
+                ['{"stop": true}'] * times
+                if '"stop"' in prompt
+                else super().sample(images, prompt, times)
+            )
+
+    assert not look(start("step_by_step", SaysStop())).stop
+    assert look(start("step_by_step", SaysStop(), stop_by="question")).stop == "target close"
+
+
+def test_tells_qwen_whether_the_path_is_clear_when_it_asks_for_the_box():
+    clear, blocked = FakeQwen(), FakeQwen(blocked=True)
+    look(start("step_by_step", clear))
+    look(start("step_by_step", blocked))
+    assert "The chair is visible and the path is clear." in clear.asked[1][1]
+    assert "The chair is visible and the path is blocked." in blocked.asked[1][1]
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
 def test_stops_next_to_the_target(kind):
-    order = look(start(kind, FakeQwen(box_bottom=900)))
-    assert order.stop
+    order = look(start(kind, FakeQwen(box=CLOSE_BOX)))
+    assert order.stop == "target close"
+    assert look(start(kind, FakeQwen(box=CLOSE_BOX, blocked=True))).stop
     assert order.speed == 0
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
-def test_slows_down_to_turn_around_something(kind):
-    order = look(start(kind, FakeQwen(blocked=True, turn=1.0)))
+def test_slows_down_on_a_turn_when_something_is_in_the_way(kind):
+    order = look(start(kind, FakeQwen(blocked=True, turn=1.0), steer_by="number"))
     assert order.speed == pytest.approx(0.35)
+    assert 0.35 < look(start(kind, FakeQwen(blocked=True, box=FAR_RIGHT))).speed < 0.45
 
 
 @pytest.mark.parametrize("kind", STOP_WHEN_HIDDEN)
@@ -86,16 +163,26 @@ def test_searches_until_it_runs_out_of_looks(kind):
     assert third.stop
 
 
+def test_empty_boxes_still_count_as_not_seeing_it():
+    class MostlyBlind(FakeQwen):
+        def sample(self, images, prompt, times):
+            [sees_it] = super().sample(images, prompt, 1)
+            self.visible, self.box = False, (0, 0, 0, 0)  # what the question asks for then
+            return [sees_it, *super().sample(images, prompt, times - 1)]
+
+    assert look(start("one_question", MostlyBlind())).stop == "target out of view"
+
+
 def test_one_answer_of_three_does_not_stop_the_robot():
     class Undecided(FakeQwen):
         def sample(self, images, prompt, times):
-            self.box_bottom = 900  # close
+            self.box = CLOSE_BOX
             [first] = super().sample(images, prompt, 1)
-            self.box_bottom = 500
+            self.box = (400, 300, 600, 500)
             return [first, *super().sample(images, prompt, times - 1)]
 
     assert not look(start("one_question", Undecided())).stop
-    assert not look(start("three_questions", Undecided())).stop
+    assert not look(start("step_by_step", Undecided())).stop
 
 
 def test_history_shows_qwen_the_earlier_pictures():

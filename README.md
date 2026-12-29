@@ -16,7 +16,7 @@ In 2010, researchers taught real dogs to get around a wall through a gap at one 
 
 *Qwen3-VL-8B is really steering here. The clip leaves out its thinking, which took two minutes a look on a computer without a GPU. I made this room for the clip.*
 
-**Qwen3-VL steers.** It's a model that reads pictures and text. It looks through the robot's camera and answers a few questions. Can you see the chair? Is something in the way? Which way is it? Where is it in the picture? All the rules between the camera and the score are in [docs/rules.md](docs/rules.md).
+**Qwen3-VL steers.** It's a model that reads pictures and text. It looks through the robot's camera and answers two questions. Can you see the chair, and is something in the way? And where is it in the picture? The code turns the robot toward that spot. All the rules between the camera and the score are in [docs/rules.md](docs/rules.md).
 
 When it can't see the chair, it can search, with notes on where it has already looked. That doesn't work well yet. Neither does walking around something in the way, because no question asks for it.
 
