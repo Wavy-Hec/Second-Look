@@ -207,8 +207,9 @@ class StepByStep(Navigator):
 class PictureSearch(StepByStep):
     """`search_pictures`: when the target is out of view, search from the last few pictures.
 
-    Otherwise it's like `step_by_step`. The turns add up from where the search began, to at most
-    half a circle either way. Here history_size counts the current picture too.
+    Otherwise it's like `step_by_step`. It doesn't search when it has just stopped at the target.
+    The turns add up from where the search began, to at most half a circle either way. Here
+    history_size counts the current picture too.
     """
 
     def __init__(self, qwen, history_size=4, max_search_looks=30, **options):
@@ -245,10 +246,10 @@ class PictureSearch(StepByStep):
 class NoteSearch(StepByStep):
     """`search_notes`: when the target is out of view, search from written notes.
 
-    Otherwise it's like `step_by_step`. The notes say which ways the robot has faced, and which
-    way the target was when it was last in view. If the robot faces that way and the target isn't
-    there, that note is crossed out. keep_notes=True keeps it, and empty_notes=True tells Qwen that
-    there are no notes.
+    Otherwise it's like `step_by_step`. It doesn't search when it has just stopped at the target.
+    The notes say which ways the robot has faced, and which way the target was when it was last in
+    view. If the robot faces that way and the target isn't there, that note is crossed out.
+    keep_notes=True keeps it, and empty_notes=True tells Qwen that there are no notes.
     """
 
     def __init__(self, qwen, max_search_looks=30, empty_notes=False, keep_notes=False, **options):

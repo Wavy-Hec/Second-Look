@@ -290,7 +290,7 @@ def test_stays_at_the_target_when_it_is_too_close_to_make_it_out(kind):
     navigator = start(kind, qwen)
     look(navigator)
     qwen.visible = False
-    assert [look(navigator).stop for _ in range(4)] == ["target close"] * 4
+    assert [look(navigator) for _ in range(4)] == [(0, 0, "target close")] * 4
 
 
 @pytest.mark.parametrize("kind", SEARCH_WHEN_HIDDEN)

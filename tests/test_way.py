@@ -90,16 +90,15 @@ def test_something_in_front_of_the_target_is_not_taken_for_the_target():
     assert way.turn_around([TARGET], [in_front]) != way.turn_to([TARGET])
 
 
-@pytest.mark.parametrize("box", [[0, 0, 1000, 676], [4, 2, 997, 1000]])
+@pytest.mark.parametrize("box", [[0, 0, 1000, 676], [9, 9, 991, 1000]])
 def test_a_box_over_the_whole_view_does_not_count(box):
-    # Nothing could be seen past a thing like that, but Qwen sees the target. The first one is from
-    # a real run, where the robot turned away from it with a clear path ahead.
+    # The first one is from a real run. It fits the walls of the room, and the robot turned away
+    # with a clear path ahead.
     assert way.turn_around([TARGET], [box]) == way.turn_to([TARGET])
 
 
-@pytest.mark.parametrize("box", [[0, 380, 1000, 760], [0, 0, 700, 760], [300, 0, 1000, 760]])
-def test_a_box_over_most_of_the_view_does_count(box):
-    # A couch right in front, or a bookshelf. The robot could see the target over or past those.
+@pytest.mark.parametrize("box", [[10, 0, 1000, 760], [0, 10, 1000, 760], [0, 0, 990, 760]])
+def test_a_box_that_ends_just_short_of_the_view_does_count(box):
     assert way.turn_around([TARGET], [box]) != way.turn_to([TARGET])
 
 
