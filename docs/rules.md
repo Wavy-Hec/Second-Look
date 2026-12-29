@@ -26,7 +26,7 @@ Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), w
 The code makes a small map of the floor from the boxes, new at every look:
 
 1. **Where a thing stands.** A box ends where the thing meets the floor. The camera is 36 cm above the floor and looks straight ahead, so the lower a box ends, the nearer the thing is. At the bottom of the picture it's 36 cm away, and halfway down to there it's 72 cm. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
-2. **What's in the way.** Only things that are nearer than the target. One of the three lists is enough for a thing to count.
+2. **What could be in the way.** Only things that are nearer than the target. One of the three lists is enough for a thing to count. The target is in those lists too, so a box that shares more than half its area with the target's box is left out.
 3. **Which ways there are.** Straight to the target, or past the left or right edge of any thing, with 50 cm to spare. The robot itself reaches 22 cm to each side.
 4. **Which one it takes.** Out of the ways that stay 50 cm clear of everything, the one closest to the direction of the target.
 
