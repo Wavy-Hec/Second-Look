@@ -148,13 +148,20 @@ def test_saves_every_run_and_goes_on_after_a_crash(monkeypatch, tmp_path):
     assert not (tmp_path / "couch_01.mp4").exists()
 
 
-def test_one_question_has_no_words_to_steer_by(monkeypatch, capsys):
-    monkeypatch.setattr(
-        "sys.argv", ["evaluate", "--navigator", "one_question", "--steer_by", "word"]
-    )
+@pytest.mark.parametrize(
+    "options, complaint",
+    [
+        ("--navigator one_question --steer_by word", "step by step"),
+        ("--navigator one_question --stop_by question", "does nothing"),
+        ("--navigator straight --steer_by number", "does nothing"),
+        ("--history_size 2", "does nothing"),  # search_notes, the default, keeps no pictures
+    ],
+)
+def test_refuses_an_option_that_does_nothing(options, complaint, monkeypatch, capsys):
+    monkeypatch.setattr("sys.argv", ["evaluate", *options.split()])
     with pytest.raises(SystemExit):
         evaluate.parse_args()
-    assert "step by step" in capsys.readouterr().err
+    assert complaint in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("name", evaluate.OPTIONS)

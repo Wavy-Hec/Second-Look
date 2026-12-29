@@ -1,4 +1,4 @@
-"""The navigators: six ways for Qwen to steer the robot, picked with --navigator.
+"""The navigators: six ways for Qwen to look and remember, picked with --navigator.
 
 A few times a second, evaluate.py calls next_order with a camera picture and the robot's heading,
 and gets back an order: a speed, a heading, or a reason to stop. Each navigator's `decide` method is
@@ -18,7 +18,7 @@ SAMPLES = 3  # times most questions are asked, because Qwen's answers vary
 WALK_SPEED = 1.0  # m/s
 SEARCH_SPEED = 0.3  # m/s. Not 0, because Qwen can also choose to go straight and see more
 SLOWDOWN = 0.65  # m/s lost on a full turn when something is in the way
-FULL_TURN = np.radians(45)  # what a turn of 1 means, which is the edge of the picture
+CLOSE = 800  # a close target's box reaches this far down the picture, from 0 at the top to 1000
 NOTE_STEP = np.radians(30)  # the notes round directions to this
 SAME_WAY = np.radians(25)  # headings closer than this count as facing the same way
 
@@ -41,7 +41,7 @@ def make_navigator(name, qwen, **options):
 
 def angle_for(turn):
     """A turn in radians. Qwen counts right as positive, the robot counts left."""
-    return -turn * FULL_TURN
+    return -turn * replies.FULL_TURN
 
 
 class Order(NamedTuple):
@@ -63,7 +63,7 @@ class Navigator:
     def __init__(self, qwen, history_size=4, steer_by="box"):
         self.qwen = qwen
         self.past_pictures = deque(maxlen=history_size)
-        self.steer_by = steer_by  # Qwen's box around the target, or a turn that it gives itself
+        self.steer_by = steer_by  # Qwen's box around the target, or a turn that Qwen says
 
     def start(self, target):
         """Forget everything and set what to look for, such as "cardboard box"."""
@@ -87,14 +87,17 @@ class Navigator:
 
     def is_close(self, boxes):
         """Whether two of the three boxes reach into the lowest fifth of the picture."""
-        return sum(bottom >= replies.CLOSE for _, _, _, bottom in boxes) > SAMPLES / 2
+        return sum(bottom >= CLOSE for _, _, _, bottom in boxes) > SAMPLES / 2
 
     def steer(self, turn, blocked, heading):
         """Walk toward the target, slower on a turn when something is in the way."""
+        if turn is None:
+            # There's no box, or Qwen says straight on. Then it goes where the last order pointed,
+            # not where it has drifted to.
+            turn = 0
+            if self.last_heading is not None:
+                heading = self.last_heading
         speed = WALK_SPEED - SLOWDOWN * abs(turn) if blocked else WALK_SPEED
-        if turn == 0 and self.last_heading is not None:
-            # Straight on means where the last order pointed, not where the robot has drifted to.
-            return Order(speed, self.last_heading)
         return Order(speed, heading + angle_for(turn))
 
 
@@ -122,8 +125,8 @@ class OneQuestion(Navigator):
 class StepByStep(Navigator):
     """`step_by_step`: ask what is in view first, then where the target is in the picture.
 
-    `step_by_step_history` adds the last few pictures to both. Both stop when the target is out of
-    view.
+    `step_by_step_history` adds the last few pictures to both questions. Both navigators stop when
+    the target is out of view.
     """
 
     def __init__(self, qwen, stop_by="box", **options):
@@ -139,11 +142,20 @@ class StepByStep(Navigator):
     def approach(self, pictures, blocked, heading):
         """The target is in view: turn toward it, or stop if it's close."""
         path = "blocked" if blocked else "clear"
-        boxes = self.ask_box(pictures, path) if "box" in (self.steer_by, self.stop_by) else []
-        close = self.is_close(boxes) if self.stop_by == "box" else self.ask_close(pictures, path)
+        if "box" in (self.steer_by, self.stop_by):
+            boxes = self.ask_box(pictures, path)
+
+        if self.stop_by == "box":
+            close = self.is_close(boxes)
+        else:
+            close = self.ask_close(pictures, path)
         if close:
             return stand_still(heading, "target close")
-        turn = replies.turn_to(boxes) if self.steer_by == "box" else self.ask_turn(pictures, path)
+
+        if self.steer_by == "box":
+            turn = replies.turn_to(boxes)
+        else:
+            turn = self.ask_turn(pictures, path)
         return self.steer(turn, blocked, heading)
 
     def ask_view(self, pictures):
@@ -162,7 +174,7 @@ class StepByStep(Navigator):
         return sum(votes) > SAMPLES / 2  # a reply that can't be read is a vote to keep walking
 
     def ask_turn(self, pictures, path):
-        """The turn that Qwen gives itself, going by the current picture."""
+        """Which way Qwen says to turn. It only gets the current picture, also with a history."""
         prompt, read = prompts.TURN, replies.read_turn
         if self.steer_by == "word":
             prompt, read = prompts.TURN_WORD, replies.read_walk_word
@@ -245,7 +257,8 @@ class NoteSearch(StepByStep):
         notes = self.notes(heading)
         print("Notes:", notes)
         turns = self.ask(pictures, prompts.SEARCH_NOTES, replies.read_turn, **notes)
-        return Order(SEARCH_SPEED, heading + angle_for(replies.middle_turn(turns)))
+        turn = replies.middle_turn(turns) or 0  # here straight on means the way it faces now
+        return Order(SEARCH_SPEED, heading + angle_for(turn))
 
     def notes(self, heading):
         """The notes in words, as directions from the way the robot faces now, nearest first."""

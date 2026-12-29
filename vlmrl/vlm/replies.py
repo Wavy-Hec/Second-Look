@@ -9,8 +9,8 @@ import re
 
 import numpy as np
 
-CLOSE = 800  # a close target's box reaches this far down the picture, from 0 at the top to 1000
-DEAD_ZONE = 0.1  # smaller turns count as straight ahead
+FULL_TURN = np.radians(45)  # what a turn of 1 means, which is the edge of the picture
+DEAD_ZONE = 0.1  # when Qwen gives the turn, smaller ones count as straight ahead
 WALK_TURNS = {"left": -0.5, "slight_left": -0.15, "straight": 0, "slight_right": 0.15, "right": 0.5}
 SEARCH_TURNS = {"left": -0.3, "slight_left": -0.1, "straight": 0, "slight_right": 0.1, "right": 0.3}
 NOT_AS_ASKED = (KeyError, TypeError, ValueError)  # what json.loads(reply)[key] can raise
@@ -23,7 +23,7 @@ def read_view(reply):
         visible, blocked = answer.get("target_visible"), answer.get("object_blocking")
     except (AttributeError, ValueError):
         visible, blocked = find_flag(reply, "target_visible"), find_flag(reply, "object_blocking")
-        if visible is None or blocked is None:
+        if visible is None and blocked is None:
             return None
     return {"visible": is_true(visible), "blocked": is_true(blocked)}  # left out means no
 
@@ -60,14 +60,11 @@ def read_word(reply, key, turns):
 
 def read_box(reply):
     """The left, top, right and bottom edge of the box around the target, from 0 to 1000."""
+    match = re.search(r'"bbox_2d"\s*:\s*(\[[^\]]*\])', reply)
     try:
-        left, top, right, bottom = map(int, json.loads(reply)["bbox_2d"])
-    except NOT_AS_ASKED:
-        number = r"\s*(\d+)\s*"
-        match = re.search(rf'"bbox_2d"\s*:\s*\[{",".join([number] * 4)}\]', reply)
-        if match is None:
-            return None
-        left, top, right, bottom = map(int, match.groups())
+        left, top, right, bottom = map(int, json.loads(match[1]))
+    except (TypeError, ValueError):  # there's no box, or it isn't four numbers
+        return None
     return [left, top, right, bottom]
 
 
@@ -104,15 +101,19 @@ def majority(answers, field):
 
 
 def turn_to(boxes):
-    """The turn toward the middle of the box, the median if there are several, 0 without any."""
+    """The turn toward the middle of the box, the median if there are several, None without any."""
     # How far to the side each middle is, from -1 at the left end of the picture to 1 at the right.
-    # Qwen answers 0, 0, 0, 0 when there's nothing to draw a box around, so empty ones don't count.
+    # The one-question prompt asks for 0, 0, 0, 0 when the target is hidden, so a box without any
+    # width doesn't count.
     sides = [(left + right) / 1000 - 1 for left, _, right, _ in boxes if left < right]
-    # The picture is flat and ends at 45 degrees, where the side is as far as the distance ahead.
-    return float(np.degrees(np.arctan(np.median(sides))) / 45) if sides else 0.0
+    if not sides:
+        return None
+    # The picture is flat and ends at 45 degrees, where things are as far to the side as they are
+    # ahead. So the side is the tangent of the angle, and halfway to the edge is 27 degrees.
+    return float(np.arctan(np.median(sides)) / FULL_TURN)
 
 
 def middle_turn(turns):
-    """The median of the turns Qwen gave, or straight ahead if it's small or there are none."""
+    """The median of the turns Qwen gave, or None if it's small or there are none."""
     turn = float(np.median(turns)) if turns else 0.0
-    return 0.0 if abs(turn) < DEAD_ZONE else turn
+    return None if abs(turn) < DEAD_ZONE else turn

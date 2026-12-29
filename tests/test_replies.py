@@ -26,8 +26,10 @@ def test_false_in_quotes_still_means_no():
     assert replies.read_stop(reply) is False
 
 
-def test_what_the_reply_leaves_out_counts_as_no():
-    assert replies.read_view('{"target_visible": true}') == {"visible": True, "blocked": False}
+@pytest.mark.parametrize("wrapped", ["{}", "```json\n{}\n```"])
+def test_what_the_reply_leaves_out_counts_as_no(wrapped):
+    reply = wrapped.replace("{}", '{"target_visible": true}')
+    assert replies.read_view(reply) == {"visible": True, "blocked": False}
 
 
 @pytest.mark.parametrize("reply", ["", "I can't tell.", '{"other": 1}', "[]"])
@@ -63,6 +65,7 @@ def test_the_same_word_means_a_smaller_turn_in_a_search():
         '{"bbox_2d": [400, 300, 600, 800]}',
         '```json\n{\n    "bbox_2d": [400, 300, 600, 800]\n}\n```',
         'The chair is here: {"bbox_2d": [400, 300, 600, 800]',
+        '```json\n{"bbox_2d": [400.2, 300.9, 600.5, 800.0]}\n```',
     ],
 )
 def test_reads_a_box_however_it_is_wrapped(reply):
@@ -76,7 +79,8 @@ def test_half_a_box_is_no_answer(box):
 
 def test_an_empty_box_says_nothing_about_the_turn():
     assert replies.read_box('{"bbox_2d": [0, 0, 0, 0]}') == [0, 0, 0, 0]
-    assert replies.turn_to([[0, 0, 0, 0]]) == 0
+    assert replies.turn_to([[0, 0, 0, 0]]) is None
+    assert replies.turn_to([]) is None
     assert replies.turn_to([[0, 0, 0, 0], [600, 400, 800, 600]]) > 0
 
 
@@ -87,14 +91,13 @@ def test_the_turn_to_a_box_is_the_angle_to_its_middle():
     assert degrees(400, 600) == 0
     assert degrees(990, 1000) == pytest.approx(45, abs=0.5)  # the picture's right edge
     assert degrees(0, 10) == pytest.approx(-45, abs=0.5)
-    # Halfway to the edge is less than half of 45 degrees to the side, because the picture is flat.
+    # Halfway to the edge is more than half of 45 degrees, because the picture is flat.
     assert degrees(740, 760) == pytest.approx(26.57, abs=0.01)
 
 
 def test_the_middle_one_of_three_boxes_counts():
-    boxes = [[400, 0, 600, 9], [500, 0, 700, 9], [0, 0, 10, 9]]
-    assert replies.turn_to(boxes) == replies.turn_to([[400, 0, 600, 9]])
-    assert replies.turn_to([]) == 0
+    boxes = [[600, 0, 800, 9], [0, 0, 10, 9], [500, 0, 700, 9]]
+    assert replies.turn_to(boxes) == replies.turn_to([[500, 0, 700, 9]]) > 0
 
 
 def test_a_tie_is_not_a_majority():
@@ -104,7 +107,7 @@ def test_a_tie_is_not_a_majority():
     assert not replies.majority([], "visible")
 
 
-def test_the_middle_turn_is_straight_when_it_is_small():
+def test_there_is_no_turn_when_the_middle_one_is_small():
     assert replies.middle_turn([0.3, -1, 0.2]) == 0.2
-    assert replies.middle_turn([0.09, 0.05, 0.2]) == 0
-    assert replies.middle_turn([]) == 0
+    assert replies.middle_turn([0.09, 0.05, 0.2]) is None
+    assert replies.middle_turn([]) is None

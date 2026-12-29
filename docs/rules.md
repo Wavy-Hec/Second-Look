@@ -11,22 +11,22 @@ Five times a second (`--look_every 0.2`) the simulation waits while Qwen3-VL-8B 
 
 The boxes decide two things:
 
-- **Which way to turn.** Toward the middle of the box, the median of three. The picture covers 45 degrees to each side, so a place in the picture is an exact angle.
-- **When to stop.** When two of the three boxes reach into the lowest fifth of the picture.
+- **Which way to turn.** Toward the middle of the box, the median of three. The picture ends at 45 degrees to each side, but it's flat, so halfway to its edge is 27 degrees, not 22.5. That's the angle from the camera, which is 32 cm in front of the robot's middle. So with a target that's close and off to the side, the robot turns a few degrees too far.
+- **When to stop.** When two of the three boxes reach into the lowest fifth of the picture, even with something in the way.
 
 It walks at 1 m/s. With something in the way it slows down the more it turns, to 0.35 m/s at the edge of the picture. **Nothing asks Qwen to go around things.** It's told that the path is blocked, but the robot still turns toward the target.
 
-Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target. Without a box the robot keeps going the way it was last told.
+Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target. A box without any width, such as 0, 0, 0, 0, doesn't count for the turn. Without a box the robot keeps going the way it was last told.
 
 Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), which is why most questions are asked three times. The randomness starts over in every room (`--seed 0`). Squeezing the model with `--vlm_bits 8` or `4` can change its answers, so only compare runs with the same setting.
 
 ## Other ways to turn and stop
 
-Before, Qwen gave the turn itself. It's much better at saying where something is than which way to turn, so now the code works it out. The old ways are still there to compare with:
+Before, Qwen gave the turn itself. In a quick try it was much better at saying where something is than which way to turn, so now the code works out the turn. One rule changed with it. The navigators that ask step by step used to walk on while something was in the way, even right next to the target, and now they stop. The old questions are still there to compare with:
 
-- `--steer_by number` asks Qwen for a turn from -1 (left) to 1 (right). A turn of 1 is 45 degrees, but Qwen isn't told that. Median of three. Below 0.1 counts as straight on, and the robot keeps the heading it was last given.
+- `--steer_by number` asks Qwen for a turn from -1 (left) to 1 (right), and cuts off anything beyond that. A turn of 1 is 45 degrees, but Qwen isn't told that. Median of three. Below 0.1 counts as straight on, and the robot keeps the heading it was last given.
 - `--steer_by word` asks for one of five words. Left and right count as 0.5, the slight ones as 0.15.
-- `--stop_by question` asks whether to stop, and tells Qwen that means within about 1 meter.
+- `--stop_by question` asks whether to stop, and tells Qwen that means within about 1 meter. Two of three answers have to say yes.
 
 ## Six ways to look and remember
 
@@ -41,7 +41,8 @@ They all use the same camera and the same walk. `--navigator` picks one.
 | `search_pictures` | The last 4 pictures without the target | Looks around | `search` |
 | `search_notes` (default) | Notes on where it has looked and where it last saw the target | Looks around | `search_structured` |
 
-- With `one_question`, an answer only counts if every part of it can be read.
+- The first two ask for a turn even when the box decides it, and throw out an answer if its turn or its box can't be read. With none left, the robot stops.
+- With `step_by_step_history`, the question for a turn or a word still gets only the current picture.
 - `--history_size` changes the 4. For `search_pictures` it counts the current picture too.
 - `--steer_by word` and `--stop_by question` need a navigator that asks step by step. That's all but the first two.
 
@@ -51,7 +52,7 @@ The robot keeps walking at 0.3 m/s and turns the way Qwen says. After 30 looks i
 
 **`search_pictures`** asks once for one of five turns: 13.5 degrees, 4.5 degrees or none, to either side. The turns add up to half a circle at most. It forgets the pictures once it sees the target again.
 
-**`search_notes`** puts its notes in the question and takes a turn of up to 45 degrees, median of three. Here straight on means the way the robot is facing now. The notes hold two things, both in degrees from the way it's facing:
+**`search_notes`** puts its notes in the question and asks for a turn from -1 (left) to 1 (right), where 1 is 45 degrees. Median of three. Below 0.1 counts as straight on, which here means the way the robot is facing now. The notes hold two things, both in degrees from the way it's facing:
 
 - **Directions already explored,** nearest first. Every direction the robot faced during a look, in steps of 30 degrees. The current one counts, so Qwen always reads that straight ahead is explored. Nothing comes off this list during a run.
 - **Last seen toward.** The way the robot was facing when it last saw the target, which can be up to 45 degrees off from where the target was.
