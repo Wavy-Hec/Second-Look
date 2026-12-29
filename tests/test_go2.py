@@ -120,10 +120,10 @@ def test_remembers_a_bump_after_walking_away(room):
 def test_sees_what_is_in_front_of_it():
     ground = ground_with(mujoco.mjtGeom.mjGEOM_BOX, [0.1, 0.1, 0.3], [2, 0, 0.3])  # a red box
     picture = go2.Go2(ground).look().astype(int)
-    assert picture.shape == (320, 320, 3)
+    assert picture.shape == (640, 640, 3)
     red = picture[:, :, 0] - picture[:, :, 1] > 60
-    assert red[:, 140:180].any()
-    assert not red[:, :100].any() and not red[:, 220:].any()
+    assert red[:, 280:360].any()
+    assert not red[:, :200].any() and not red[:, 440:].any()
     looking_away = go2.Go2(ground, heading=np.pi).look().astype(int)
     assert not (looking_away[:, :, 0] - looking_away[:, :, 1] > 60).any()
 

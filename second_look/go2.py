@@ -13,7 +13,7 @@ import mujoco
 import numpy as np
 
 POLICY = Path(__file__).parents[1] / "models/go2_walk.npz"
-PICTURE = 320  # pixels, the width and height of a look. Qwen would shrink a bigger one to this
+PICTURE = 640  # pixels, the width and height of a look. At half the size Qwen misses more things
 
 # How the policy moves the legs. It was trained with these, so changing one means training again.
 LEGS = ("FL", "FR", "RL", "RR")  # front left, front right, rear left, rear right
@@ -154,6 +154,8 @@ class Go2:
     def look(self):
         """A picture from the camera on its head."""
         if self.eyes is None:
+            # MuJoCo doesn't draw anything bigger than this.
+            self.model.vis.global_.offwidth = self.model.vis.global_.offheight = PICTURE
             self.eyes = mujoco.Renderer(self.model, PICTURE, PICTURE)
         self.eyes.update_scene(self.data, camera="egocentric_cam")
         return self.eyes.render().copy()
