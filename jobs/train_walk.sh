@@ -1,0 +1,17 @@
+#!/bin/bash
+# Teach the robot to walk, then check the new policy next to the one in models/:
+#   bash jobs/train_walk.sh
+#SBATCH --job-name=train_walk
+#SBATCH --output=logs/%x_%j.out
+#SBATCH --error=logs/%x_%j.err
+#SBATCH --partition=kimq
+#SBATCH --nodes=1
+#SBATCH --gres=gpu:1
+#SBATCH --cpus-per-task=32
+#SBATCH --time=02:00:00
+
+set -e
+source "${SLURM_SUBMIT_DIR:-.}/jobs/env.sh"
+
+python -m vlmrl.train_walk "$@"
+python -m vlmrl.check_walk models/go2_walk.npz outputs/walk.npz

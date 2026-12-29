@@ -5,13 +5,18 @@ on: push
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      MUJOCO_GL: osmesa
+      PYOPENGL_PLATFORM: osmesa
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
-      # The tests need MuJoCo, but not our simulator or Qwen, so this skips environment.yml.
-      - run: pip install mujoco==3.2.7 numpy==1.26.4 pillow==12.1.1 pytest==8.4.1 ruff==0.16.9
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg libosmesa6
+      # Qwen and PyTorch take minutes to install, and only the training test needs one of them.
+      - run: pip install $(grep -E "^(mujoco|numpy|pillow|pyopengl|matplotlib|pytest|ruff)=" requirements.txt)
+      - run: bash jobs/get_rooms.sh
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest

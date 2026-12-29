@@ -1,41 +1,29 @@
-"""Find the simulator's scenes, read what each one asks for, and put a robot in one."""
+"""The rooms the robot walks in: find them, read what each one asks for, and load one.
 
+The rooms and the robot are files from our loco-mujoco fork. jobs/get_rooms.sh downloads them.
+"""
+
+import os
 import re
-from contextlib import contextmanager
-from importlib.util import find_spec
 from pathlib import Path
 
-ROBOTS = {"go2": ("unitree_go2", "go2.xml"), "g1": ("unitree_g1", "g1.xml")}
+import mujoco
+
+FOLDER = Path(__file__).parents[1] / "loco-mujoco/loco_mujoco/models/unitree_go2"
 TARGET_TYPES = ["chair", "couch", "bookshelf", "table", "cardboard_box", "trash_can"]
-SCENE_INCLUDE = re.compile(r'<include\s+file="\./scenarios/[^"]+/scene_room\.xml"\s*/>')
+SCENE_LINE = re.compile(r'<include\s+file="\./scenarios/[^"]+/scene_room\.xml"\s*/>')
 
 
-def models_dir() -> Path:
-    """The simulator's folder of robots and scenes."""
-    # An editable install can be made of links, so follow them to the folder that has every scene.
-    return Path(find_spec("loco_mujoco").origin).resolve().parent / "models"
-
-
-def robot_xml(robot) -> Path:
-    folder, file = ROBOTS[robot]
-    return models_dir() / folder / file
-
-
-def scene_dir(robot, name) -> Path:
-    return robot_xml(robot).parent / "scenarios" / name
-
-
-def scene_names(robot) -> list[str]:
-    """Every scene of a robot: one target type after another, then the scenes with other names."""
-    folders = (robot_xml(robot).parent / "scenarios").iterdir()
-    names = sorted(folder.name for folder in folders if folder.is_dir())
+def scene_names() -> list[str]:
+    """Every room: one target type after another, then the ones with other names."""
+    names = sorted(folder.name for folder in (FOLDER / "scenarios").iterdir() if folder.is_dir())
     by_type = [name for kind in TARGET_TYPES for name in names if name.startswith(kind + "_")]
     return by_type + [name for name in names if name not in by_type]
 
 
-def choose_scenes(robot, wanted):
-    """The scenes named in a comma-separated list, or all of them, always in the same order."""
-    names = scene_names(robot)
+def choose_scenes(wanted) -> list[str]:
+    """The rooms named in a comma-separated list, or all of them, always in the same order."""
+    names = scene_names()
     if wanted is None:
         return names
     wanted = {name.strip() for name in wanted.split(",")}
@@ -45,9 +33,9 @@ def choose_scenes(robot, wanted):
     return [name for name in names if name in wanted]
 
 
-def read_scene(robot, name) -> dict:
-    """The target, difficulty and distance written in a scene's scenario.md."""
-    notes = scene_dir(robot, name) / "scenario.md"
+def read_scene(name) -> dict:
+    """A room's target, how hard it is to reach and how far away it starts, from its notes."""
+    notes = FOLDER / "scenarios" / name / "scenario.md"
     fields = dict(re.findall(r"- ([^:\n]+):\s*`([^`]+)`", notes.read_text()))
     if not {"Target type", "Target body name"} <= fields.keys():
         raise ValueError(f"{notes} does not name a target")
@@ -55,30 +43,32 @@ def read_scene(robot, name) -> dict:
         "target_type": fields["Target type"],
         "target_body_name": fields["Target body name"],
         "difficulty": fields.get("Difficulty", "unknown"),
-        "distance": fields.get("Distance bucket", "unknown"),
+        "start_distance": fields.get("Distance bucket", "unknown"),
     }
 
 
-def swap_scene(robot_file, include) -> str:
-    """The robot's XML as text, with another file included in place of its scene."""
-    line = f'<include file="{include}" />'
-    text, swapped = SCENE_INCLUDE.subn(line, robot_file.read_text(), count=1)
+def robot_in(place) -> mujoco.MjSpec:
+    """The Go2 in a room, or on empty ground. `place` is the XML file to put around the robot."""
+    text, swapped = SCENE_LINE.subn(f'<include file="{place}" />', (FOLDER / "go2.xml").read_text())
     if not swapped:
-        raise ValueError(f"{robot_file} does not include a scene")
-    return text
-
-
-@contextmanager
-def robot_in_scene(robot, name, tag):
-    """Yield a copy of the robot's XML that includes this scene, and delete it afterwards.
-
-    The tag goes into the file name, so that two jobs don't overwrite each other's copy.
-    """
-    original = robot_xml(robot)
+        raise ValueError("go2.xml does not include a scene")
     # The paths inside the XML are relative, so the copy has to sit next to the original.
-    copy = original.with_stem(f"{original.stem}_{tag}")
-    copy.write_text(swap_scene(original, f"./scenarios/{name}/scene_room.xml"))
+    copy = FOLDER / f"go2_{os.getpid()}.xml"
+    copy.write_text(text)
     try:
-        yield copy
+        spec = mujoco.MjSpec.from_file(str(copy))
     finally:
-        copy.unlink(missing_ok=True)
+        copy.unlink()
+    # The ball in front of the chest was a stand-in for parts the old simulator couldn't collide.
+    for geom in spec.geoms:
+        if geom.name == "front_sphere":
+            geom.contype = geom.conaffinity = 0
+    return spec
+
+
+def load_scene(name) -> mujoco.MjModel:
+    return robot_in(f"./scenarios/{name}/scene_room.xml").compile()
+
+
+def empty_ground() -> mujoco.MjSpec:
+    return robot_in("../common/scene.xml")

@@ -1,24 +1,17 @@
-# What setup.sh installs on your own computer, at the versions listed in environment.yml.
+# the robot, the rooms and the pictures
+mujoco==3.2.7
+numpy==1.26.4
+pillow==12.1.1
+pyopengl==3.1.9
 
-# our simulator fork: the PyPI release has no Go2 scenes and no heading commands
-loco-mujoco @ git+https://github.com/jerwng/loco-mujoco@d688b72ea4c5f9b37d64251e563f502d1764f5f0
-flax
-hydra-core
-jax  # without CUDA, so the simulator stays on the CPU and Qwen gets the whole GPU
-opencv-python
-pyopengl
-pillow
+# Qwen, and learning to walk
+accelerate==1.12.0
+bitsandbytes==0.51.0
+torch==2.10.0
+torchvision==0.25.0
+transformers==5.2.0
 
-# Qwen
-accelerate
-bitsandbytes
-torch
-torchvision
-transformers
-
-# training logs, plots and tests
-matplotlib
-pandas
-pytest
-ruff
-wandb
+# charts and tests
+matplotlib==3.10.8
+pytest==8.4.1
+ruff==0.16.9

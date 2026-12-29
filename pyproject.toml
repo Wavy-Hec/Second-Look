@@ -1,4 +1,5 @@
 [tool.ruff]
+extend-exclude = ["loco-mujoco"]
 line-length = 100
 target-version = "py310"
 
