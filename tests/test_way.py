@@ -66,6 +66,17 @@ def test_goes_past_a_thing_on_the_nearer_side_with_room_to_spare(shift, side):
     assert meters_to_the_side(turn, thing.ahead) == pytest.approx(edge + side * way.ROOM)
 
 
+def test_the_target_is_not_in_its_own_way():
+    # Qwen's list has the target in it too, and here its box ends lower, so it looks nearer.
+    again = [445, 305, 560, 620]
+    assert way.turn_around([TARGET], [again]) == way.turn_to([TARGET])
+
+
+def test_something_in_front_of_the_target_is_not_taken_for_the_target():
+    in_front = [440, 480, 560, 700]  # covers the lower part of the target
+    assert way.turn_around([TARGET], [in_front]) != way.turn_to([TARGET])
+
+
 def test_does_not_squeeze_between_two_things():
     left, right = [250, 400, 450, 800], [560, 400, 760, 800]
     turn = way.turn_around([TARGET], [left, right])
