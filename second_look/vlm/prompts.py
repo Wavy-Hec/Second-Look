@@ -171,8 +171,9 @@ Return only JSON:
 {{"bbox_2d": [x1, y1, x2, y2]}}"""
 
 # This one doesn't mention the target. When it did, Qwen took other things for the target, and it
-# left out what stood in front of the target when it was told to leave out the target itself.
-THINGS = """Locate all furniture and other objects that stand on the floor. \
+# left out what stood in front of the target when it was told to leave out the target itself. The
+# robot can walk on rugs. Told to leave them out, Qwen lists them less often.
+THINGS = """Locate all furniture and other objects that stand on the floor. Leave out rugs. \
 Report their 2D bounding boxes in JSON format: \
 [{{"bbox_2d": [x1, y1, x2, y2], "label": "name"}}, ...]"""
 

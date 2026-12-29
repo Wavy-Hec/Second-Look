@@ -38,7 +38,7 @@ What it can't do:
 
 - It forgets a thing as soon as that leaves the picture, even if the robot is still next to it. The 50 cm have to be enough for that. Past something wider than about a meter they sometimes aren't, and the robot turns back too early and bumps into it. The 60 rooms only have small things in the way.
 - It's only used while the target is in view, not when the robot is searching.
-- A rug counts as a thing in the way too, because Qwen lists it. None of the 60 rooms has one.
+- It can't tell a rug from a thing that stands in the way. Question 3 tells Qwen to leave out rugs, but now and then it lists one anyway, and then the robot goes around it. None of the 60 rooms has one.
 
 ## Other ways to turn and stop
 
