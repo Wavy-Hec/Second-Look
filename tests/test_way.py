@@ -97,9 +97,10 @@ def test_a_box_over_the_whole_view_does_not_count(box):
     assert way.turn_around([TARGET], [box]) == way.turn_to([TARGET])
 
 
-def test_something_wide_right_in_front_does_count():
-    couch = [0, 380, 1000, 760]
-    assert way.turn_around([TARGET], [couch]) != way.turn_to([TARGET])
+@pytest.mark.parametrize("box", [[0, 380, 1000, 760], [0, 0, 700, 760], [300, 0, 1000, 760]])
+def test_a_box_over_most_of_the_view_does_count(box):
+    # A couch right in front, or a bookshelf. The robot could see the target over or past those.
+    assert way.turn_around([TARGET], [box]) != way.turn_to([TARGET])
 
 
 def test_does_not_squeeze_between_two_things():

@@ -77,6 +77,8 @@ They all use the same camera and the same walk. `--navigator` picks one.
 
 The robot keeps walking at 0.3 m/s and turns the way Qwen says. After 30 looks in a row without the target (`--max_search_looks`) it stops.
 
+It doesn't search when it has just stopped at the target. Right in front of a chair, the camera is almost under the seat, and Qwen may not see a chair anymore. So the robot stays where it is until it sees the target again. If it stopped too early, and the target was never there, the run ends as `stopped too far away`.
+
 **`search_pictures`** asks once for one of five turns: 13.5 degrees, 4.5 degrees or none, to either side. The turns add up to half a circle at most. It forgets the pictures once it sees the target again.
 
 **`search_notes`** puts its notes in the question and asks for a turn from -1 (left) to 1 (right), where 1 is 45 degrees. Median of three. Below 0.1 counts as straight on, which here means the way the robot is facing now. The notes hold two things, both in degrees from the way it's facing:
