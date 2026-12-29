@@ -30,7 +30,7 @@ class Always:
 
 def run(room, navigator, seconds=20):
     result, pictures = evaluate.run(room, navigator, time_limit=seconds)
-    assert pictures[0].shape == (320, 320, 3)
+    assert pictures[0].shape == (640, 640, 3)
     return result
 
 

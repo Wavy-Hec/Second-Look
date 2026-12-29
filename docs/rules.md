@@ -4,11 +4,13 @@ The rules and numbers between the robot's camera and its final score. How it mov
 
 ## One look
 
-Five times a second (`--look_every 0.2`) the simulation waits while Qwen3-VL-8B looks at the camera picture, 320 by 320 pixels, and answers:
+Five times a second (`--look_every 0.2`) the simulation waits while Qwen3-VL-8B looks at the camera picture and answers:
 
 1. **Can you see the target, and is something in the way?** Majority of three answers. A tie counts as no, and so does anything the answer leaves out.
 2. **Where is the target in the picture?** Three boxes around it.
 3. **Where is everything on the floor?** Three lists of boxes. This question doesn't mention the target, because Qwen then takes other things for it.
+
+The picture is 640 by 640 pixels, which Qwen takes in as 400 pieces of 32 by 32. At 320 by 320 it got a quarter of the pieces, and in a quick try it missed more things.
 
 The boxes decide two things:
 
