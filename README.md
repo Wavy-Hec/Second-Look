@@ -12,11 +12,13 @@ In 2010, researchers taught real dogs to get around a wall through a gap at one 
 
 ## How it gets around
 
-<img src="docs/find-the-chair.webp" width="100%" alt="The robot dog can't see the chair, turns until it does, walks over and stops. Qwen's answers appear next to it.">
+<img src="docs/find-the-chair.webp" width="100%" alt="The robot dog sees a chair across the room, walks over to it and stops. Qwen's answers and the robot's camera are shown next to it.">
 
-*Qwen3-VL-8B steering the robot. This clip isn't filmed yet.*
+*Qwen3-VL-8B is really steering here. The clip leaves out its thinking, which took two minutes a look on a computer without a GPU. I made this room for the clip.*
 
-**Qwen3-VL steers.** It's a model that reads pictures and text. It looks through the robot's camera and answers a few questions. Can you see the chair? Is something in the way? Which way is it? Where is it in the picture? When it can't see the chair, it searches, with notes on where it has already looked. All the rules between the camera and the score are in [docs/rules.md](docs/rules.md).
+**Qwen3-VL steers.** It's a model that reads pictures and text. It looks through the robot's camera and answers a few questions. Can you see the chair? Is something in the way? Which way is it? Where is it in the picture? All the rules between the camera and the score are in [docs/rules.md](docs/rules.md).
+
+When it can't see the chair, it can search, with notes on where it has already looked. That doesn't work well yet. Neither does walking around something in the way, because no question asks for it.
 
 **A small network moves the legs.** It learned in simulation, from points for walking the way it was told, with 2,048 robots practicing at once. You can train it again on one PC with an NVIDIA GPU. [docs/walk.md](docs/walk.md) explains how.
 
