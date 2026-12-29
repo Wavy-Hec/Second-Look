@@ -159,6 +159,50 @@ def test_goes_around_what_is_in_the_way(kind):
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
+@pytest.mark.parametrize("shift, side", [(-20, "right"), (20, "left")])
+def test_does_not_change_sides_when_the_boxes_wobble(kind, shift, side):
+    left, top, right, bottom = IN_THE_WAY
+    qwen = FakeQwen(things=[(left + shift, top, right + shift, bottom)])
+    navigator = start(kind, qwen)
+    first = look(navigator, heading_deg=90)
+    qwen.things = [(left - shift, top, right - shift, bottom)]  # now the other side is nearer
+    second = look(navigator, heading_deg=90)
+    for order in (first, second):
+        assert (np.degrees(order.heading) < 90) == (side == "right")
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_goes_by_the_map_whatever_qwen_says_about_the_path(kind):
+    clear, blocked = (look(start(kind, FakeQwen(box=FAR_RIGHT, blocked=b))) for b in (False, True))
+    assert clear == blocked
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_the_same_box_is_nearer_when_the_camera_looks_down(kind):
+    qwen = FakeQwen(things=[IN_THE_WAY])
+    level, tipped = (
+        start(kind, qwen).next_order(PICTURE, heading=0, nose_down=np.radians(tip))
+        for tip in (0, 5)
+    )
+    assert abs(tipped.heading) > abs(level.heading) > 0  # the nearer it is, the sharper the turn
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_looks_for_things_in_the_newest_picture(kind):
+    class Watches(FakeQwen):
+        def sample(self, images, prompt, times):
+            if prompt == THINGS:
+                self.shown = [image[0, 0, 0] for image in images]
+            return super().sample(images, prompt, times)
+
+    qwen = Watches()
+    navigator = start(kind, qwen)
+    for number in range(3):
+        navigator.next_order(np.full_like(PICTURE, number), heading=0)
+        assert qwen.shown == [number]
+
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
 def test_walks_straight_at_it_when_only_the_box_of_the_target_counts(kind):
     order = look(start(kind, FakeQwen(things=[IN_THE_WAY]), steer_by="box"))
     assert (order.speed, order.heading) == (1.0, 0.0)
@@ -297,10 +341,19 @@ def test_notes_say_where_the_target_was_last_seen():
     assert last_seen_note(qwen) == "- The chair was last seen toward: 90 deg right"
 
 
+def test_notes_say_where_the_target_was_not_which_way_the_robot_faced():
+    qwen = FakeQwen(box=FAR_RIGHT)  # 42 degrees to the right
+    navigator = start("search_notes", qwen)
+    look(navigator, heading_deg=0)
+    qwen.visible = False
+    look(navigator, heading_deg=17)  # as far as it can turn in the 0.2 seconds between two looks
+    assert last_seen_note(qwen) == "- The chair was last seen toward: 59 deg right"
+
+
 def test_note_is_crossed_out_when_the_target_is_gone():
     navigator, qwen = lose_the_chair()
     look(navigator, heading_deg=10)
-    assert navigator.heading_when_seen is None
+    assert navigator.last_seen is None
     assert last_seen_note(qwen) == "- The chair was last seen toward: never seen yet"
 
 

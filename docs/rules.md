@@ -7,7 +7,7 @@ The rules and numbers between the robot's camera and its final score. How it mov
 Five times a second (`--look_every 0.2`) the simulation waits while Qwen3-VL-8B looks at the camera picture and answers:
 
 1. **Can you see the target, and is something in the way?** Majority of three answers. A tie counts as no, and so does anything the answer leaves out.
-2. **Where is the target in the picture?** Three boxes around it.
+2. **Where is the target in the picture?** Three boxes around it. The question also tells Qwen whether the path is clear or blocked, going by question 1.
 3. **Where is everything on the floor?** Three lists of boxes. This question doesn't mention the target, because Qwen then takes other things for it.
 
 The picture is 640 by 640 pixels, which Qwen takes in as 400 pieces of 32 by 32. At 320 by 320 it got a quarter of the pieces, and in a quick try it missed more things.
@@ -19,22 +19,26 @@ The boxes decide two things:
 
 It walks at 1 m/s. When it goes around something it slows down the more it turns, to 0.35 m/s at 45 degrees.
 
-Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target. A box without any width, such as 0, 0, 0, 0, doesn't count for the turn. Without a box the robot keeps going the way it was last told.
+Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target, and question 3 as an empty floor. A box without any width, such as 0, 0, 0, 0, doesn't count for the turn. Without a box the robot keeps going the way it was last told.
 
 Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), which is why most questions are asked three times. The randomness starts over in every room (`--seed 0`). Squeezing the model with `--vlm_bits 8` or `4` can change its answers, so only compare runs with the same setting.
 
 ## How it goes around things
 
-The code makes a small map of the floor from the boxes, new at every look:
+This is `--steer_by map`, the default. The code makes a small map of the floor from the boxes, new at every look:
 
-1. **Where a thing stands.** A box ends where the thing meets the floor. The camera is 36 cm above the floor and looks straight ahead, so the lower a box ends, the nearer the thing is. At the bottom of the picture it's 36 cm away, and halfway down to there it's 72 cm. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
-2. **What could be in the way.** Only things that are nearer than the target. One of the three lists is enough for a thing to count. The target is in those lists too, so a box that shares more than half its area with the target's box is left out.
+1. **Where a thing stands.** A box ends where the thing meets the floor, so the lower it ends, the nearer the thing is. The camera is 36 cm above the floor. When it's level, the bottom of the picture is 36 cm away, and halfway down to there is 72 cm. The robot's nose tips up and down by a few degrees while it walks, and the code makes up for that. A real robot has a sensor for it. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
+2. **What could be in the way.** Only things that are nearer than the target. One of the three lists is enough for a thing to count. The target is in those lists too. A box counts as the target when the part it shares with the target's box is at least half of all that the two cover together.
 3. **Which ways there are.** Straight to the target, or past the left or right edge of any thing, with 50 cm to spare. The robot itself reaches 22 cm to each side.
-4. **Which one it takes.** Out of the ways that stay 50 cm clear of everything, the one closest to the direction of the target.
+4. **Which one it takes.** Straight to the target if that stays 50 cm clear of everything. If it doesn't, the clear way closest to where it was already going, so it doesn't change sides whenever a box wobbles. At the first look, that's the clear way closest to the target. "Closest" is measured across the picture, not in degrees.
 
 The picture ends at 45 degrees to each side, but it's flat, so halfway to its edge is 27 degrees, not 22.5. All angles are from the camera, which is 32 cm in front of the robot's middle. So with a target that's close and off to the side, the robot turns a few degrees too far.
 
-The map forgets a thing as soon as it leaves the picture, even if the robot is still next to it. The 50 cm have to be enough for that. And it's only used while the target is in view, not when the robot is searching.
+What it can't do:
+
+- It forgets a thing as soon as that leaves the picture, even if the robot is still next to it. The 50 cm have to be enough for that. Past something wider than about a meter they sometimes aren't, and the robot turns back too early and bumps into it. The 60 rooms only have small things in the way.
+- It's only used while the target is in view, not when the robot is searching.
+- A rug counts as a thing in the way too, because Qwen lists it. None of the 60 rooms has one.
 
 ## Other ways to turn and stop
 
@@ -44,6 +48,8 @@ Before, Qwen gave the turn itself. In a quick try it was much better at saying w
 - `--steer_by number` asks Qwen for a turn from -1 (left) to 1 (right), and cuts off anything beyond that. A turn of 1 is 45 degrees, but Qwen isn't told that. Median of three. Below 0.1 counts as straight on, and the robot keeps the heading it was last given.
 - `--steer_by word` asks for one of five words. Left and right count as 0.5, the slight ones as 0.15.
 - `--stop_by question` asks whether to stop, and tells Qwen that means within about 1 meter. Two of three answers have to say yes.
+
+With `box`, `number` and `word`, the robot slows down on a turn when question 1 says that something is in the way. With the map it goes by the map.
 
 ## Six ways to look and remember
 
@@ -73,11 +79,11 @@ The robot keeps walking at 0.3 m/s and turns the way Qwen says. After 30 looks i
 **`search_notes`** puts its notes in the question and asks for a turn from -1 (left) to 1 (right), where 1 is 45 degrees. Median of three. Below 0.1 counts as straight on, which here means the way the robot is facing now. The notes hold two things, both in degrees from the way it's facing:
 
 - **Directions already explored,** nearest first. Every direction the robot faced during a look, in steps of 30 degrees. The current one counts, so Qwen always reads that straight ahead is explored. Nothing comes off this list during a run.
-- **Last seen toward.** The way the robot was facing when it last saw the target, which can be up to 45 degrees off from where the target was.
+- **Last seen toward.** Which way the target was when the robot last saw it. With `--steer_by number` and `word` it's the way the robot was facing then.
 
 Within 15 degrees they say "straight ahead" or "directly behind". There's also a line for landmarks, which always says none.
 
-If the robot faces within 25 degrees of the last-seen direction and can't see the target, that note is crossed out. This can happen on the very next look, when the target has only just left the picture. `--keep_notes` turns crossing out off, and `--empty_notes` leaves both notes blank.
+If the robot faces within 25 degrees of the last-seen direction and can't see the target, that note is crossed out. `--keep_notes` turns crossing out off, and `--empty_notes` leaves both notes blank.
 
 ## The score
 

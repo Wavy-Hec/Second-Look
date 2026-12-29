@@ -59,7 +59,7 @@ def run(room, navigator, time_limit=20, look_every=0.2):
     for _ in range(round(time_limit / look_every)):
         pictures.append(dog.look())
         if navigator:
-            order = navigator.next_order(pictures[-1], dog.heading)
+            order = navigator.next_order(pictures[-1], dog.heading, dog.nose_down)
         else:
             order = straight_to(target, dog)
         dog.walk(order.speed, order.heading, look_every)

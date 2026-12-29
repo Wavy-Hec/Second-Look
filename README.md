@@ -18,7 +18,7 @@ A robot that keeps notes might do the same when somebody moves something, unless
 
 *Here Qwen steers on its own, and it drew the yellow box around the chair. I cut out the waiting, about a minute a look on a computer without a GPU. I made this room for the clip.*
 
-**Qwen3-VL steers.** It looks through the robot's camera, says if it can see the chair, and draws a box around it and around everything else on the floor. From the boxes the code works out what stands where, and the robot takes the clear way that's closest to the chair. All the rules between the camera and the score are in [docs/rules.md](docs/rules.md). I haven't measured yet how often the robot reaches the chair.
+**Qwen3-VL steers.** It looks through the robot's camera, says if it can see the chair, and draws a box around it and around everything else on the floor. From the boxes the code works out what stands where, so the robot can go around what's in the way. All the rules between the camera and the score are in [docs/rules.md](docs/rules.md). I haven't measured yet how often the robot reaches the chair.
 
 When it can't see the chair, it can search, with notes on where it has already looked. That doesn't work well yet.
 
