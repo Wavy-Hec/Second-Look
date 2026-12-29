@@ -2,9 +2,15 @@
 
 ## The robot and the rooms
 
-They're files from [our fork](https://github.com/jerwng/loco-mujoco) of [loco-mujoco](https://github.com/robfiras/loco-mujoco), and `jobs/get_rooms.sh` downloads just those. There are 60 rooms, ten each for a chair, couch, bookshelf, table, cardboard box and trash can. The target is in view at the start of all of them.
+They're files from [our fork](https://github.com/jerwng/loco-mujoco) of [loco-mujoco](https://github.com/robfiras/loco-mujoco), and `jobs/get_rooms.sh` downloads just those. What I call 60 rooms is one hall, 30 by 30 m, furnished in 60 ways: ten each with a chair, couch, bookshelf, table, cardboard box or trash can as the target. The target is in view at the start of all of them.
 
 The kitchen rooms, where the target starts out of view, aren't public. With a copy of the fork that has them in `loco-mujoco/`, they show up by themselves.
+
+For a picture of a room, seen from anywhere:
+
+```bash
+bash jobs/picture.sh chair_08 --camera -1.6 -2.2 1.3
+```
 
 ## On our cluster
 
@@ -17,13 +23,13 @@ pip install -r requirements.txt
 bash jobs/get_rooms.sh
 ```
 
-Then start the same scripts with `sbatch` instead of `bash`. They ask for one GPU on the `kimq` partition, and logs go to `logs/`.
+Then start the same scripts with `sbatch` instead of `bash`. They ask for one GPU on the `kimq` partition, and logs go to `logs/`. I haven't run this version on the cluster yet.
 
 ## Problems I ran into
 
 - **Drawing without a screen** needs `MUJOCO_GL`. `jobs/env.sh` sets it to `egl` on the cluster and to `osmesa` elsewhere, which is slower but doesn't depend on the graphics driver. Inside conda, OSMesa fails because conda's C++ library is too old for it.
-- **Changing MuJoCo's version** can change the pictures and the physics a little. Keep it at the one in `requirements.txt` within one set of results.
+- **Another version of MuJoCo** can change the pictures and the physics a little. Stay on the one in `requirements.txt` within one set of results.
 
 ## The older version
 
-Until December 2026 this repo also had the G1 humanoid and a walking policy trained with JAX on the cluster. The last version with them is commit [`79842c0`](https://github.com/Wavy-Hec/VLM/tree/79842c0). Its scores don't compare with the new ones: it measured to the middle of the target, not its edge, and its robot could walk through furniture with everything but the front of its body.
+Until December 2026 this repo also had the G1 humanoid and a walking policy trained with JAX on the cluster. The last version with them is commit [`79842c0`](https://github.com/Wavy-Hec/VLM/tree/79842c0). Its scores can't be compared with the new ones. It measured to the middle of the target, not its edge, and only the front of its robot could bump into furniture. The rest passed through.

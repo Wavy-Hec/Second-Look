@@ -1,17 +1,17 @@
-"""The robot: walking, turning, seeing, measuring and bumping, in one of the real scenes."""
+"""The robot: walking, turning, seeing, measuring and bumping, in one of the real rooms."""
 
 import numpy as np
 import pytest
 
-from vlmrl import go2, scenes
+from vlmrl import go2, rooms
 
-if not scenes.FOLDER.exists():
+if not rooms.FOLDER.exists():
     pytest.skip("needs the rooms, see jobs/get_rooms.sh", allow_module_level=True)
 
 
 @pytest.fixture(scope="module")
 def room():
-    return scenes.load_scene("chair_05")
+    return rooms.load_room("chair_05")
 
 
 def lowest(dog, speed, heading, seconds):
@@ -61,7 +61,7 @@ def test_distance_is_to_the_edge_of_the_target_and_not_its_middle(room):
 
 
 def test_distance_to_a_couch_from_the_side_and_from_the_front():
-    couch = scenes.load_scene("couch_01")
+    couch = rooms.load_room("couch_01")
     body = couch.body("couch_target")
     turned = 2 * np.arctan2(body.quat[3], body.quat[0])
     ahead = np.array([np.cos(turned), np.sin(turned)])

@@ -9,7 +9,6 @@ command -v uv > /dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$PATH"
 
 [ -d .venv ] || uv venv --python 3.10
-# shellcheck source=/dev/null
 source .venv/bin/activate
 uv pip install -r requirements.txt
 bash jobs/get_rooms.sh

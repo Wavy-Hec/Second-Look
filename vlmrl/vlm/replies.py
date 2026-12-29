@@ -16,7 +16,7 @@ SEARCH_TURNS = {"left": -0.3, "slight_left": -0.1, "straight": 0, "slight_right"
 NOT_AS_ASKED = (KeyError, TypeError, ValueError)  # what json.loads(reply)[key] can raise
 
 
-def read_scene(reply):
+def read_view(reply):
     """Whether the target is visible, and whether something blocks the way to it."""
     try:
         answer = json.loads(reply)
@@ -25,7 +25,7 @@ def read_scene(reply):
         visible, blocked = find_flag(reply, "target_visible"), find_flag(reply, "object_blocking")
         if visible is None or blocked is None:
             return None
-    return {"visible": bool(visible), "blocked": bool(blocked)}  # missing from the JSON means no
+    return {"visible": is_true(visible), "blocked": is_true(blocked)}  # left out means no
 
 
 def read_turn(reply):
@@ -73,17 +73,22 @@ def read_close(reply):
 def read_stop(reply):
     """Whether Qwen says to stop."""
     try:
-        return bool(json.loads(reply)["stop"])
+        return is_true(json.loads(reply)["stop"])
     except NOT_AS_ASKED:
         return find_flag(reply, "stop")
 
 
 def read_everything(reply):
     """All the answers to the one question that covers everything, or None if any is missing."""
-    scene, turn, close = read_scene(reply), read_turn(reply), read_close(reply)
-    if scene is None or turn is None or close is None:
+    view, turn, close = read_view(reply), read_turn(reply), read_close(reply)
+    if view is None or turn is None or close is None:
         return None
-    return {**scene, "turn": turn, "close": close}
+    return {**view, "turn": turn, "close": close}
+
+
+def is_true(value):
+    """Whether it says true, also when Qwen put it in quotes."""
+    return str(value).lower() == "true"
 
 
 def find_flag(reply, key):

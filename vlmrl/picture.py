@@ -12,7 +12,7 @@ import mujoco
 import numpy as np
 from PIL import Image
 
-from vlmrl import scenes
+from vlmrl import rooms
 from vlmrl.go2 import Go2
 
 OVERSIZE = 2  # drawn this many times larger, then shrunk to smooth the edges
@@ -57,7 +57,7 @@ def main():
     add("--output", type=Path, help="outputs/<room>.png if left out")
     args = parser.parse_args()
 
-    spec = scenes.robot_in(f"./scenarios/{args.room}/scene_room.xml")
+    spec = rooms.robot_in(f"./scenarios/{args.room}/scene_room.xml")
     light_up(spec)
     model = spec.compile()
     width, height = (OVERSIZE * side for side in args.size)

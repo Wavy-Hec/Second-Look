@@ -2,7 +2,7 @@
 
 Names in braces are filled in when the question is asked, and doubled braces reach Qwen as single
 ones. A backslash at the end of a line joins it to the next one, so Qwen gets the two as one line.
-The _HISTORY versions are for when Qwen also sees past frames. {path} is "clear" or "blocked".
+The _HISTORY versions are for when Qwen also sees past pictures. {path} is "clear" or "blocked".
 """
 
 EVERYTHING = """You are guiding a robot toward the {target}.
@@ -71,7 +71,7 @@ Return only JSON:
 {{"target_visible": true or false, "object_blocking": true or false, \
 "heading_change": heading change value between -1 and 1, "bbox_2d": [x1, y1, x2, y2]}}"""
 
-SCENE = """You are guiding a robot toward the {target}.
+VIEW = """You are guiding a robot toward the {target}.
 
 Determine:
 1. Is the {target} visible in the image?
@@ -92,7 +92,7 @@ Example valid outputs:
 {{"target_visible": false, "object_blocking": false}}
 """
 
-SCENE_HISTORY = """You are guiding a robot toward the {target}.
+VIEW_HISTORY = """You are guiding a robot toward the {target}.
 
 You will see {n_past} past frame(s) followed by the current frame (the last image).
 Use the history to track the {target}'s recent position relative to the robot, \
@@ -198,7 +198,7 @@ Definition:
 Return only JSON:
 {{"stop": true or false}}"""
 
-SEARCH_FRAMES = """You are guiding a robot that is searching for the {target}.
+SEARCH_PICTURES = """You are guiding a robot that is searching for the {target}.
 
 The {target} is NOT currently visible in the most recent frame.
 You will see up to {n_past} past frames followed by the current frame (last image).

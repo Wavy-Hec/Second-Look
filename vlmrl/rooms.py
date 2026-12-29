@@ -1,4 +1,4 @@
-"""The rooms the robot walks in: find them, read what each one asks for, and load one.
+"""The rooms the robot is tested in: find them, read what each one asks for, and load one.
 
 The rooms and the robot are files from our loco-mujoco fork. jobs/get_rooms.sh downloads them.
 """
@@ -11,34 +11,33 @@ import mujoco
 
 FOLDER = Path(__file__).parents[1] / "loco-mujoco/loco_mujoco/models/unitree_go2"
 TARGET_TYPES = ["chair", "couch", "bookshelf", "table", "cardboard_box", "trash_can"]
-SCENE_LINE = re.compile(r'<include\s+file="\./scenarios/[^"]+/scene_room\.xml"\s*/>')
+# go2.xml asks for one fixed room, which isn't in the fork. This finds that line, to swap it.
+ROOM_LINE = re.compile(r'<include\s+file="\./scenarios/[^"]+/scene_room\.xml"\s*/>')
 
 
-def scene_names() -> list[str]:
+def room_names() -> list[str]:
     """Every room: one target type after another, then the ones with other names."""
     names = sorted(folder.name for folder in (FOLDER / "scenarios").iterdir() if folder.is_dir())
     by_type = [name for kind in TARGET_TYPES for name in names if name.startswith(kind + "_")]
     return by_type + [name for name in names if name not in by_type]
 
 
-def choose_scenes(wanted) -> list[str]:
+def choose_rooms(wanted) -> list[str]:
     """The rooms named in a comma-separated list, or all of them, always in the same order."""
-    names = scene_names()
+    names = room_names()
     if wanted is None:
         return names
     wanted = {name.strip() for name in wanted.split(",")}
     unknown = wanted - set(names)
     if unknown:
-        raise ValueError(f"Unknown scenes {sorted(unknown)}. Choose from {names}")
+        raise ValueError(f"Unknown rooms {sorted(unknown)}. Choose from {names}")
     return [name for name in names if name in wanted]
 
 
-def read_scene(name) -> dict:
-    """A room's target, how hard it is to reach and how far away it starts, from its notes."""
-    notes = FOLDER / "scenarios" / name / "scenario.md"
-    fields = dict(re.findall(r"- ([^:\n]+):\s*`([^`]+)`", notes.read_text()))
-    if not {"Target type", "Target body name"} <= fields.keys():
-        raise ValueError(f"{notes} does not name a target")
+def read_room(name) -> dict:
+    """A room's target, how hard it is to reach and how far away it starts."""
+    page = (FOLDER / "scenarios" / name / "scenario.md").read_text()
+    fields = dict(re.findall(r"- ([^:\n]+):\s*`([^`]+)`", page))
     return {
         "target_type": fields["Target type"],
         "target_body_name": fields["Target body name"],
@@ -48,11 +47,15 @@ def read_scene(name) -> dict:
 
 
 def robot_in(place) -> mujoco.MjSpec:
-    """The Go2 in a room, or on empty ground. `place` is the XML file to put around the robot."""
-    text, swapped = SCENE_LINE.subn(f'<include file="{place}" />', (FOLDER / "go2.xml").read_text())
+    """The Go2 in a room, or on empty ground. `place` is the XML file to put around the robot.
+
+    A spec can still be changed. Its compile() makes the model that MuJoCo runs.
+    """
+    text, swapped = ROOM_LINE.subn(f'<include file="{place}" />', (FOLDER / "go2.xml").read_text())
     if not swapped:
-        raise ValueError("go2.xml does not include a scene")
+        raise ValueError("go2.xml does not include a room")
     # The paths inside the XML are relative, so the copy has to sit next to the original.
+    # The process number in its name keeps two runs at once from sharing a copy.
     copy = FOLDER / f"go2_{os.getpid()}.xml"
     copy.write_text(text)
     try:
@@ -66,7 +69,7 @@ def robot_in(place) -> mujoco.MjSpec:
     return spec
 
 
-def load_scene(name) -> mujoco.MjModel:
+def load_room(name) -> mujoco.MjModel:
     return robot_in(f"./scenarios/{name}/scene_room.xml").compile()
 
 
