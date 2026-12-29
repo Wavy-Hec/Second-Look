@@ -41,7 +41,7 @@ My guess is that the first three ways each fail in at least one case, and only t
 
 ## The pictures
 
-There are 30 pictures, from 15 starting spots. Each spot is used twice, once with the gap at each end. They match the robot's own camera while it walks: 640 by 640 pixels, 36 cm above the floor. The wall's color changes and both of its ends are always in view. The spots are close together, so this is one room seen from slightly different places, not 30 separate tests. For every second spot, all the text names right before left, the notes too. That way, always saying left, or repeating the first side it reads, doesn't look like believing the notes. There's no randomness in the answers, so each question is asked once.
+There are 30 pictures, from 15 starting spots. Each spot is used twice, once with the gap at each end. They're 640 by 640 pixels and taken from 36 cm above the floor, like the robot's own while it walks, but with a level camera. The wall's color changes and both of its ends are always in view. The spots are close together, so this is one room seen from slightly different places, not 30 separate tests. For every second spot, all the text names right before left, the notes too. That way, always saying left, or repeating the first side it reads, doesn't look like believing the notes. There's no randomness in the answers, so each question is asked once.
 
 With the lights off every picture is the same black square, so 4 are enough: the gap on each side, with each order of the words. Without notes, the same question comes up once with the gap on the left and once with it on the right. The same answer can't be right both times, so None gets 2 of 4 at most. This shows what Qwen does when it sees nothing, not in a dim room.
 
