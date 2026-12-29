@@ -14,8 +14,9 @@ jobs:
         with:
           python-version: "3.10"
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg libosmesa6
-      # Qwen and PyTorch take minutes to install, and only the training test needs one of them.
+      # Everything but what only Qwen needs. PyTorch comes without its GPU part, which is huge.
       - run: pip install $(grep -E "^(mujoco|numpy|pillow|pyopengl|matplotlib|pytest|ruff)=" requirements.txt)
+      - run: pip install $(grep "^torch=" requirements.txt) --index-url https://download.pytorch.org/whl/cpu
       - run: bash jobs/get_rooms.sh
       - run: ruff check .
       - run: ruff format --check .

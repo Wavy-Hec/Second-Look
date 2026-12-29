@@ -1,7 +1,7 @@
 """The navigators: six ways for Qwen to steer the robot, picked with --navigator.
 
 A few times a second, evaluate.py calls next_order with a camera picture and the robot's heading,
-and gets back an order: a speed, a heading, and whether to stop. Each navigator's `decide` method is
+and gets back an order: a speed, a heading, or a reason to stop. Each navigator's `decide` method is
 one look, from what is in view to an order that stops, steers or searches. prompts.py has the
 questions, and replies.py reads the answers.
 """
@@ -49,13 +49,12 @@ class Order(NamedTuple):
 
     speed: float  # m/s
     heading: float  # radians
-    stop: bool = False
+    stop: str = ""  # why it should stand still, or empty to keep going
 
 
 def stand_still(heading, reason):
-    """Stop until the next look, and tell the log why."""
     print("Stopping:", reason)
-    return Order(0.0, heading, stop=True)
+    return Order(0.0, heading, stop=reason)
 
 
 class Navigator:

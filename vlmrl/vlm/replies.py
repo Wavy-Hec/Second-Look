@@ -37,7 +37,7 @@ def read_turn(reply):
         if match is None:
             return None
         turn = float(match[1])
-    return min(max(turn, -1.0), 1.0)
+    return min(max(turn, -1.0), 1.0) if np.isfinite(turn) else None
 
 
 def read_walk_word(reply):

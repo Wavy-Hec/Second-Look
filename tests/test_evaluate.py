@@ -1,5 +1,7 @@
 """How a run ends and what it scores, in real rooms with made-up navigators."""
 
+import json
+
 import numpy as np
 import pytest
 
@@ -27,7 +29,7 @@ class Always:
 
 def run(room, navigator, seconds=20):
     result, pictures = evaluate.run(room, navigator, time_limit=seconds)
-    assert pictures[0].shape == (336, 336, 3)
+    assert pictures[0].shape == (320, 320, 3)
     return result
 
 
@@ -48,9 +50,38 @@ def test_walking_into_the_target_is_not_reaching_it():
 
 
 def test_standing_still_far_away_ends_the_walk_without_reaching():
-    result = run("chair_05", Always(Order(0.0, 0.0, stop=True)))
+    result = run("chair_05", Always(Order(0.0, 0.0, stop="told to")))
     assert result["outcome"] == "stopped too far away"
     assert result["seconds"] == evaluate.STOP_TIME
+
+
+def test_says_why_it_stopped():
+    assert run("chair_05", Always(Order(0.0, 0.0, stop="told to")))["why_stopped"] == "told to"
+    assert run("chair_05", Always(Order(0.0, 0.0)), seconds=0.4)["why_stopped"] == ""
+
+
+def test_stopping_for_a_moment_does_not_end_the_run():
+    class Hesitates(Always):
+        def next_order(self, picture, heading):
+            self.order = Order(0.0, 0.0, stop="" if self.order.stop else "told to")
+            return self.order
+
+    result = run("chair_05", Hesitates(Order(0.0, 0.0)), seconds=3)
+    assert result["outcome"] == "out of time"
+
+
+def test_the_navigator_gets_the_newest_picture_and_heading():
+    class Turns(Always):
+        pictures, headings = [], []
+
+        def next_order(self, picture, heading):
+            self.pictures.append(picture)
+            self.headings.append(heading)
+            return Order(0.3, heading + 1)
+
+    run("chair_05", Turns(None), seconds=1)
+    assert np.all(np.diff(Turns.headings) > np.radians(3))
+    assert all((a != b).any() for a, b in zip(Turns.pictures, Turns.pictures[1:], strict=False))
 
 
 def test_runs_out_of_time():
@@ -60,7 +91,7 @@ def test_runs_out_of_time():
 
 
 def test_navigators_hear_the_target_in_plain_words():
-    navigator = Always(Order(0.0, 0.0, stop=True))
+    navigator = Always(Order(0.0, 0.0, stop="told to"))
     run("trash_can_01", navigator)
     assert navigator.target == "trash can"
 
@@ -80,3 +111,37 @@ def test_refuses_a_look_time_that_the_robot_cannot_keep(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         evaluate.parse_args()
     assert "multiple of 0.02" in capsys.readouterr().err
+
+
+class FakeQwen:
+    """Sees the target straight ahead, except in rooms with a couch, where it breaks."""
+
+    seeds = []
+
+    def __init__(self, *options):
+        pass
+
+    def restart_randomness(self, seed):
+        self.seeds.append(seed)
+
+    def sample(self, pictures, prompt, times):
+        if "couch" in prompt:
+            raise RuntimeError("no couches please")
+        return ['{"target_visible": true, "object_blocking": true, "heading_change": 0}'] * times
+
+
+def test_saves_every_run_and_goes_on_after_a_crash(monkeypatch, tmp_path):
+    monkeypatch.setattr(evaluate, "Qwen", FakeQwen)
+    options = "--rooms couch_01,chair_05 --time_limit 0.4 --seed 7 --keep_notes --output_dir"
+    monkeypatch.setattr("sys.argv", ["evaluate", *options.split(), str(tmp_path)])
+    evaluate.main()
+    saved = json.loads((tmp_path / "results.json").read_text())
+    assert saved["outcomes"] == {"out of time": 1, "error": 1}
+    assert saved["results"]["couch_01"] == {"outcome": "error", "reason": "no couches please"}
+    assert saved["results"]["chair_05"]["seconds"] == 0.4
+    assert saved["settings"]["navigator"] == "search_notes"
+    assert saved["settings"]["keep_notes"] is True
+    assert len(saved["settings"]["rooms_commit"]) >= 40
+    assert FakeQwen.seeds == [7, 7]
+    assert (tmp_path / "chair_05.mp4").stat().st_size > 1000
+    assert not (tmp_path / "couch_01.mp4").exists()
