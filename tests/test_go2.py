@@ -1,5 +1,6 @@
 """The robot: walking, turning, seeing, measuring and bumping, in one of the real rooms."""
 
+import mujoco
 import numpy as np
 import pytest
 
@@ -60,19 +61,18 @@ def test_distance_is_to_the_edge_of_the_target_and_not_its_middle(room):
     assert go2.Go2(room, x=chair[0], y=chair[1]).distance_to("chair_target") == 0
 
 
-def test_distance_to_a_couch_from_the_side_and_from_the_front():
+def test_distance_to_a_couch_from_its_side_and_from_its_front():
     couch = rooms.load_room("couch_01")
     body = couch.body("couch_target")
     turned = 2 * np.arctan2(body.quat[3], body.quat[0])
-    ahead = np.array([np.cos(turned), np.sin(turned)])
-    beside = np.array([-ahead[1], ahead[0]])
-    distances = []
-    for way in (ahead, beside):
+    side = np.array([np.cos(turned), np.sin(turned)])
+    front = np.array([side[1], -side[0]])
+    # Half the couch's width and depth, measured by shooting rays at it from every side.
+    for way, half in ((side, 0.545), (front, 0.29)):
         x, y = body.pos[:2] + 3 * way
-        distances.append(3 - go2.Go2(couch, x=x, y=y).distance_to("couch_target"))
-    # A couch is wider than it is deep, so its edge is farther out on one side.
-    assert 0.2 < min(distances) < max(distances) < 1.2
-    assert max(distances) - min(distances) > 0.1
+        assert go2.Go2(couch, x=x, y=y).distance_to("couch_target") == pytest.approx(
+            3 - half, abs=0.01
+        )
 
 
 def test_notices_what_it_bumps_into(room):
@@ -82,6 +82,30 @@ def test_notices_what_it_bumps_into(room):
     assert dog.touched == set()
     dog.walk(speed=0.6, heading=0, seconds=2)
     assert dog.touched == {"chair_target"}
+
+
+def ground_with(shape, size, position, turned=0):
+    """Empty ground with one thing on it, whose shape is turned by some degrees."""
+    spec = rooms.empty_ground()
+    half = np.radians(turned) / 2
+    thing = spec.worldbody.add_body(name="thing", pos=position)
+    thing.add_geom(type=shape, size=size, quat=[np.cos(half), 0, 0, np.sin(half)])
+    return spec.compile()
+
+
+@pytest.mark.parametrize("shape", [mujoco.mjtGeom.mjGEOM_SPHERE, mujoco.mjtGeom.mjGEOM_BOX])
+def test_feels_things_of_any_shape(shape):
+    # MuJoCo lists a ball before the robot's own shapes and a box after them.
+    dog = go2.Go2(ground_with(shape, size=[0.1, 0.1, 0.1], position=[0.4, 0, 0.35]))
+    dog.move(np.zeros(2))
+    assert dog.touched == {"thing"}
+
+
+def test_distance_to_a_plank_that_lies_across():
+    along = ground_with(mujoco.mjtGeom.mjGEOM_BOX, [1, 0.1, 0.1], [3, 0, 0.1])
+    across = ground_with(mujoco.mjtGeom.mjGEOM_BOX, [1, 0.1, 0.1], [3, 0, 0.1], turned=90)
+    assert go2.Go2(along).distance_to("thing") == pytest.approx(2.0)
+    assert go2.Go2(across).distance_to("thing") == pytest.approx(2.9)
 
 
 def test_remembers_a_bump_after_walking_away(room):
