@@ -117,6 +117,11 @@ class Go2:
         return heading_of(self.data.qpos[3:7])
 
     @property
+    def nose_down(self):
+        """How far it's tipped forward, in radians. A real robot has a sensor for that."""
+        return np.arcsin(down_from(self.data.qpos[3:7])[0])
+
+    @property
     def fell(self):
         return self.data.qpos[2] < 0.2
 

@@ -40,6 +40,14 @@ def test_the_lower_a_box_ends_the_nearer_the_thing_is():
     assert way.place([400, 0, 600, 750]).ahead == pytest.approx(2 * way.EYE)
 
 
+def test_a_thing_stays_where_it_is_when_the_camera_tips_down():
+    # The same spot on the floor, seen by a level camera and by one that looks 5 degrees down.
+    tip, below = np.radians(5), np.radians(12)
+    level = way.place([400, 0, 600, 500 + 500 * np.tan(below)])
+    tipped = way.place([400, 0, 600, 500 + 500 * np.tan(below - tip)], nose_down=tip)
+    assert tipped.ahead == pytest.approx(level.ahead)
+
+
 def test_a_box_tells_where_the_sides_of_the_thing_are():
     thing = way.place([250, 0, 1000, 750])
     assert thing.left == pytest.approx(-0.5 * thing.ahead)
@@ -72,6 +80,11 @@ def test_the_target_is_not_in_its_own_way():
     assert way.turn_around([TARGET], [again]) == way.turn_to([TARGET])
 
 
+def test_an_empty_box_does_not_make_the_target_stand_in_its_own_way():
+    empty = [0, 0, 0, 0]
+    assert way.turn_around([empty, TARGET, empty], [TARGET]) == way.turn_to([TARGET])
+
+
 def test_something_in_front_of_the_target_is_not_taken_for_the_target():
     in_front = [440, 480, 560, 700]  # covers the lower part of the target
     assert way.turn_around([TARGET], [in_front]) != way.turn_to([TARGET])
@@ -84,6 +97,31 @@ def test_does_not_squeeze_between_two_things():
     assert aside == pytest.approx(way.place(left).left - way.ROOM) or aside == pytest.approx(
         way.place(right).right + way.ROOM
     )
+
+
+def test_takes_the_way_closest_to_the_target_not_to_straight_ahead():
+    target, thing = [650, 300, 750, 600], [480, 400, 700, 800]  # the target is off to the right
+    assert way.turn_around([target], [thing]) > way.turn_to([target])
+
+
+@pytest.mark.parametrize("going", [0.7, -0.7, 2.5, -2.5])  # a turn of 2.5 is more than 90 degrees
+def test_stays_on_the_side_where_it_was_already_going(going):
+    for shift in (-20, 0, 20):  # the nearer side changes, as it does when the boxes wobble
+        thing = [AHEAD[0] + shift, AHEAD[1], AHEAD[2] + shift, AHEAD[3]]
+        assert way.turn_around([TARGET], [thing], going=going) * going > 0
+
+
+def test_goes_to_the_target_as_soon_as_that_way_is_clear():
+    beside = [900, 400, 980, 700]
+    assert way.turn_around([TARGET], [beside], going=0.7) == way.turn_to([TARGET])
+
+
+def test_there_is_always_a_way():
+    random = np.random.default_rng(0)
+    for _ in range(2000):
+        corners = np.sort(random.integers(0, 1001, (6, 2, 2)), axis=1)
+        target, *things = [[*low, *high] for low, high in corners.tolist()]
+        way.turn_around([target], things)  # it would crash if every way were blocked
 
 
 def test_does_not_turn_without_a_box_around_the_target():

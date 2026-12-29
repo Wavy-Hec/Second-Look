@@ -1,9 +1,9 @@
 """The navigators: six ways for Qwen to look and remember, picked with --navigator.
 
-A few times a second, evaluate.py calls next_order with a camera picture and the robot's heading,
-and gets back an order: a speed, a heading, or a reason to stop. Each navigator's `decide` method is
-one look, from what is in view to an order that stops, steers or searches. prompts.py has the
-questions, and replies.py reads the answers.
+A few times a second, evaluate.py calls next_order with a camera picture, the robot's heading and
+how far its nose tips down. It gets back an order: a speed, a heading, or a reason to stop. Each
+navigator's `decide` method is one look, from what is in view to an order that stops, steers or
+searches. prompts.py has the questions, and replies.py reads the answers.
 """
 
 from collections import deque
@@ -44,6 +44,11 @@ def angle_for(turn):
     return -turn * way.FULL_TURN
 
 
+def turn_for(angle):
+    """The way back: an angle in radians as a turn."""
+    return -angle / way.FULL_TURN
+
+
 class Order(NamedTuple):
     """What the robot should do until the next look."""
 
@@ -72,8 +77,9 @@ class Navigator:
         self.past_pictures.clear()
         self.last_heading = None  # where the last order pointed
 
-    def next_order(self, picture, heading) -> Order:
+    def next_order(self, picture, heading, nose_down=0.0) -> Order:
         """One look: decide what to do, then remember the picture and the heading."""
+        self.nose_down = nose_down
         order = self.decide([*self.past_pictures, picture], heading)
         self.past_pictures.append(picture)
         self.last_heading = order.heading
@@ -94,8 +100,10 @@ class Navigator:
         """Walk toward the box around the target, and with a map around what's in the way."""
         turn = way.turn_to(boxes)
         if self.steer_by == "map" and turn is not None:
-            straight = turn
-            turn = way.turn_around(boxes, self.ask_things(picture))
+            straight, going = turn, None
+            if self.last_heading is not None:
+                going = turn_for(wrap(self.last_heading - heading))
+            turn = way.turn_around(boxes, self.ask_things(picture), self.nose_down, going)
             blocked = turn != straight  # going by the map, whatever Qwen said about the path
         return self.steer(turn, blocked, heading)
 
@@ -234,9 +242,9 @@ class NoteSearch(StepByStep):
     """`search_notes`: when the target is out of view, search from written notes.
 
     Otherwise it's like `step_by_step`. The notes say which ways the robot has faced, and which
-    way it faced when it last saw the target. If it faces that way again and the target isn't there,
-    that note is crossed out. keep_notes=True keeps it, and empty_notes=True tells Qwen that there
-    are no notes.
+    way the target was when it was last in view. If the robot faces that way and the target isn't
+    there, that note is crossed out. keep_notes=True keeps it, and empty_notes=True tells Qwen that
+    there are no notes.
     """
 
     def __init__(self, qwen, max_search_looks=30, empty_notes=False, keep_notes=False, **options):
@@ -249,20 +257,20 @@ class NoteSearch(StepByStep):
         super().start(target)
         self.search_looks = 0
         self.explored = set()  # the ways the robot has faced, counted in NOTE_STEPs
-        self.heading_when_seen = None  # the way it faced when it last saw the target
+        self.last_seen = None  # which way the target was, as a heading
 
     def decide(self, pictures, heading):
         self.explored.add(round(wrap(heading) / NOTE_STEP))
         visible, blocked = self.ask_view(pictures)
         if visible:
             self.search_looks = 0
-            self.heading_when_seen = heading
+            self.last_seen = heading  # follow() makes this exact when there's a box
             return self.approach(pictures, blocked, heading)
 
-        if self.heading_when_seen is not None and not self.keep_notes:
-            if abs(wrap(heading - self.heading_when_seen)) <= SAME_WAY:
+        if self.last_seen is not None and not self.keep_notes:
+            if abs(wrap(heading - self.last_seen)) <= SAME_WAY:
                 print("The target is gone from where it was last seen, crossing that note out")
-                self.heading_when_seen = None
+                self.last_seen = None
 
         self.search_looks += 1
         if self.search_looks > self.max_search_looks:
@@ -272,6 +280,13 @@ class NoteSearch(StepByStep):
         turns = self.ask(pictures, prompts.SEARCH_NOTES, replies.read_turn, **notes)
         turn = replies.middle_turn(turns) or 0  # here straight on means the way it faces now
         return Order(SEARCH_SPEED, heading + angle_for(turn))
+
+    def follow(self, boxes, picture, blocked, heading):
+        """Note down which way the target is, then walk there."""
+        turn = way.turn_to(boxes)
+        if turn is not None:
+            self.last_seen = heading + angle_for(turn)
+        return super().follow(boxes, picture, blocked, heading)
 
     def notes(self, heading):
         """The notes in words, as directions from the way the robot faces now, nearest first."""
@@ -283,8 +298,8 @@ class NoteSearch(StepByStep):
             if words not in explored:  # half a circle to the left and to the right are the same way
                 explored.append(words)
         last_seen = "never seen yet"
-        if self.heading_when_seen is not None:
-            last_seen = in_words(wrap(self.heading_when_seen - heading))
+        if self.last_seen is not None:
+            last_seen = in_words(wrap(self.last_seen - heading))
         return {"explored": ", ".join(explored), "last_seen": last_seen}
 
 

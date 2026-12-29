@@ -48,6 +48,14 @@ def test_starts_where_it_is_put(room):
     assert np.degrees(dog.heading) == pytest.approx(100)
 
 
+def test_knows_how_far_its_nose_tips_down(room):
+    dog = go2.Go2(room, heading=np.radians(100))
+    half = np.radians(10) / 2
+    level = dog.data.qpos[3:7].copy()
+    mujoco.mju_mulQuat(dog.data.qpos[3:7], level, np.array([np.cos(half), 0, np.sin(half), 0]))
+    assert np.degrees(dog.nose_down) == pytest.approx(10)
+
+
 def test_stands_still(room):
     dog = go2.Go2(room)
     dog.walk(speed=0, heading=0, seconds=3)

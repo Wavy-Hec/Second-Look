@@ -8,7 +8,7 @@ import pytest
 
 from second_look import rooms
 from second_look.go2 import Go2
-from second_look.vlm import evaluate, prompts
+from second_look.vlm import evaluate, prompts, way
 from second_look.vlm.navigators import Order, make_navigator
 
 if not rooms.FOLDER.exists():
@@ -24,7 +24,7 @@ class Always:
     def start(self, target):
         self.target = target
 
-    def next_order(self, picture, heading):
+    def next_order(self, picture, heading, nose_down):
         return self.order
 
 
@@ -63,7 +63,7 @@ def test_says_why_it_stopped():
 
 def test_stopping_for_a_moment_does_not_end_the_run():
     class Hesitates(Always):
-        def next_order(self, picture, heading):
+        def next_order(self, picture, heading, nose_down):
             self.order = Order(0.0, 0.0, stop="" if self.order.stop else "told to")
             return self.order
 
@@ -71,29 +71,31 @@ def test_stopping_for_a_moment_does_not_end_the_run():
     assert result["outcome"] == "out of time"
 
 
-def test_the_navigator_gets_the_newest_picture_and_heading():
+def test_the_navigator_gets_the_newest_picture_heading_and_tilt():
     class Turns(Always):
-        pictures, headings = [], []
+        pictures, headings, tilts = [], [], []
 
-        def next_order(self, picture, heading):
+        def next_order(self, picture, heading, nose_down):
             self.pictures.append(picture)
             self.headings.append(heading)
+            self.tilts.append(nose_down)
             return Order(0.3, heading + 1)
 
     run("chair_05", Turns(None), seconds=1)
     assert np.all(np.diff(Turns.headings) > np.radians(3))
+    assert np.all(np.diff(Turns.tilts) != 0)
     assert all((a != b).any() for a, b in zip(Turns.pictures, Turns.pictures[1:], strict=False))
 
 
 class PerfectEyes:
     """Stands in for Qwen and gets every box right, because it asks the simulator."""
 
-    def __init__(self, target):
-        self.target = target
+    def __init__(self, target, pixels=160):
+        self.target, self.pixels = target, pixels
 
     def make_dog(self, model):
         self.dog = Go2(model)
-        self.eyes = mujoco.Renderer(model, 160, 160)
+        self.eyes = mujoco.Renderer(model, self.pixels, self.pixels)
         self.eyes.enable_segmentation_rendering()  # each pixel says which shape it shows
         return self.dog
 
@@ -113,8 +115,24 @@ class PerfectEyes:
         for thing in set(things.flat) - {0, self.dog.me}:
             rows, columns = np.nonzero(things == thing)
             edges = columns.min(), rows.min(), columns.max() + 1, rows.max() + 1
-            boxes[self.dog.model.body(thing).name] = [int(edge * 1000 / 160) for edge in edges]
+            name = self.dog.model.body(thing).name
+            boxes[name] = [int(edge * 1000 / self.pixels) for edge in edges]
         return boxes
+
+
+def test_the_map_is_right_while_the_robot_walks():
+    """It tips by a few degrees when it starts, which moves everything in the picture."""
+    ground = rooms.empty_ground()
+    thing = ground.worldbody.add_body(name="thing", pos=[3, 0, 0.2])
+    thing.add_geom(type=mujoco.mjtGeom.mjGEOM_BOX, size=[0.1, 0.3, 0.2])
+    eyes = PerfectEyes("thing", pixels=480)
+    dog = eyes.make_dog(ground.compile())
+    for _ in range(9):
+        dog.walk(speed=1, heading=0, seconds=0.2)
+        ahead, left, right = way.place(eyes.boxes()["thing"], dog.nose_down)
+        eye = dog.data.camera("egocentric_cam").xpos
+        assert ahead == pytest.approx(2.9 - eye[0], rel=0.1)
+        assert (left, right) == pytest.approx((eye[1] - 0.3, eye[1] + 0.3), abs=0.1)
 
 
 @pytest.mark.parametrize("steer_by, outcome", [("map", "reached"), ("box", "bumped")])
