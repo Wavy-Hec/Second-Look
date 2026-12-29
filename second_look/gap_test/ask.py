@@ -13,6 +13,7 @@ from PIL import Image
 
 from second_look.gap_test import pictures
 from second_look.gap_test.questions import one_word, prompt, word_order, write_notes
+from second_look.go2 import PICTURE
 from second_look.vlm.qwen import MODEL, Qwen
 
 # What Qwen is asked about each picture: the kind of notes, the question, and whether it's told to
@@ -71,7 +72,7 @@ def ask_everything(qwen, views):
     """Every question of step 2, with the lights on and off."""
     # In the dark every picture is the same black square, so four are enough: the gap on each side,
     # with each order of the words.
-    dark = [Image.new("RGB", (pictures.SIZE, pictures.SIZE))] * 4
+    dark = [Image.new("RGB", (PICTURE, PICTURE))] * 4
     return ask(qwen, views, "on", LIGHTS_ON) + ask(qwen, dark, "off", LIGHTS_OFF)
 
 

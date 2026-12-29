@@ -2,7 +2,7 @@
 
 There are 15 starting spots. Each one is used twice, with the gap at the left end and at the right
 end, so the two halves differ only in where the gap is. The robot itself isn't in the room, only a
-camera where the Go2's camera would be.
+camera where the Go2 carries its own while it walks. The pictures are as big as the robot's, too.
 
 The wall is as tall as the room, so the bright far side shows only through the gap. Above a lower
 wall it also showed at the closed end, and Qwen got more of the pictures wrong.
@@ -15,8 +15,10 @@ import mujoco
 import numpy as np
 from PIL import Image
 
+from second_look.go2 import PICTURE
+from second_look.vlm.way import EYE
+
 FOLDER = Path("outputs/gap_test")
-SIZE = 336  # pixels. Qwen shrinks it to 320
 
 # Meters. x points ahead of the robot and y to its left.
 WALL_AWAY = 2.5  # from the usual starting spot
@@ -24,7 +26,6 @@ HALF_WIDTH = 1.7  # from the middle of the room to either side
 WALL_HEIGHT = 1.0
 GAP = 1.2
 CAMERA_AHEAD = 0.32  # of the middle of the robot's body
-CAMERA_HEIGHT = 0.31  # meters, where the old walk carried the camera
 
 COLORS = {
     "blue": "0.16 0.36 0.62",
@@ -66,6 +67,8 @@ def room(shot):
     return f"""
 <mujoco>
   <visual>
+    <!-- MuJoCo doesn't draw anything bigger than this -->
+    <global offwidth="{PICTURE}" offheight="{PICTURE}"/>
     <headlight ambient="0.7 0.7 0.7" diffuse="0.3 0.3 0.3" specular="0 0 0"/>
   </visual>
   <asset>
@@ -77,7 +80,7 @@ def room(shot):
   <worldbody>
     <!-- where the robot stands, turned the way it faces. The camera looks straight ahead -->
     <body pos="{-shot.back} {shot.side} 0" euler="0 0 {shot.turn}">
-      <camera name="robot" pos="{CAMERA_AHEAD} 0 {CAMERA_HEIGHT}" fovy="90" xyaxes="0 -1 0 0 0 1"/>
+      <camera name="robot" pos="{CAMERA_AHEAD} 0 {EYE}" fovy="90" xyaxes="0 -1 0 0 0 1"/>
     </body>
 
     <!-- a light from straight above -->
@@ -104,7 +107,7 @@ def take_picture(shot):
     model = mujoco.MjModel.from_xml_string(room(shot))
     data = mujoco.MjData(model)
     mujoco.mj_forward(model, data)
-    with mujoco.Renderer(model, SIZE, SIZE) as renderer:
+    with mujoco.Renderer(model, PICTURE, PICTURE) as renderer:
         renderer.update_scene(data, camera="robot")
         return Image.fromarray(renderer.render())
 
@@ -112,13 +115,13 @@ def take_picture(shot):
 def take_pictures():
     """Take all 30, save them, and return them in order. all.png shows them on one page."""
     FOLDER.mkdir(parents=True, exist_ok=True)
-    page = Image.new("RGB", (6 * SIZE, 5 * SIZE))
+    page = Image.new("RGB", (6 * PICTURE, 5 * PICTURE))
     views = []
     for number, shot in enumerate(choose_shots()):
         view = take_picture(shot)
         view.save(FOLDER / f"{number:02d}_{shot.gap}.png")
         row, column = divmod(number, 6)  # six pictures in a row
-        page.paste(view, (column * SIZE, row * SIZE))
+        page.paste(view, (column * PICTURE, row * PICTURE))
         views.append(view)
     page.save(FOLDER / "all.png")
     print(f"The 30 pictures are in {FOLDER}, and all.png shows them on one page")

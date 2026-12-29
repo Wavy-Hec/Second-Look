@@ -9,8 +9,10 @@ import mujoco
 import numpy as np
 import pytest
 
+from second_look import go2, rooms
 from second_look.gap_test import ask, pictures, see
 from second_look.gap_test.questions import QUESTIONS, one_word, prompt, word_order, write_notes
+from second_look.vlm.way import EYE
 
 SHOTS = pictures.choose_shots()
 WHERE_ASKED = [prompt(number, "where is the gap") for number in range(30)]
@@ -25,7 +27,7 @@ def build(shot):
 
 def across(data, y):
     """Where a point along the wall shows up in the picture: 0 is the left edge, 1 the right."""
-    offset = [pictures.WALL_AWAY, y, pictures.CAMERA_HEIGHT] - data.cam_xpos[0]
+    offset = [pictures.WALL_AWAY, y, EYE] - data.cam_xpos[0]
     right, _, back = data.cam_xmat[0].reshape(3, 3).T @ offset
     assert back < 0, "the wall is behind the camera"
     return 0.5 + 0.5 * right / -back
@@ -73,10 +75,18 @@ def test_nothing_shows_above_the_wall():
     assert wall.pos[2] + wall.size[2] == max(model.geom_pos[:, 2] + model.geom_size[:, 2])
 
 
-def test_the_camera_is_where_the_robots_camera_is():
-    _, data = build(pictures.Shot("left", "blue", back=0, side=0, turn=0))
-    # On the Go2 it sits 0.32 m ahead of the body's middle and 0.04 m above it, at 0.27 m.
-    assert data.cam_xpos[0] == pytest.approx([0.32, 0, 0.31])
+@pytest.mark.skipif(not rooms.FOLDER.exists(), reason="needs the robot, see jobs/get_rooms.sh")
+def test_the_pictures_are_like_what_the_robot_sees_while_it_walks():
+    dog = go2.Go2(rooms.empty_ground().compile())
+    places = []
+    for _ in range(20):
+        dog.walk(speed=1, heading=0, seconds=0.1)
+        places.append(dog.data.cam("egocentric_cam").xpos - [*dog.position, 0])
+    shot = pictures.Shot("left", "blue", back=0, side=0, turn=0)
+    model, data = build(shot)
+    assert data.cam_xpos[0] == pytest.approx(np.mean(places, axis=0), abs=0.02)
+    assert model.cam_fovy == dog.model.cam("egocentric_cam").fovy
+    assert np.shape(pictures.take_picture(shot)) == dog.look().shape
 
 
 def test_about_half_of_the_questions_say_right_before_left():
@@ -223,6 +233,7 @@ def test_every_saved_row_says_what_qwen_was_really_asked():
         if row["lights"] == "on":
             assert view == number
         else:
+            assert view.size == (go2.PICTURE, go2.PICTURE)
             assert not np.asarray(view).any()  # black everywhere
 
 

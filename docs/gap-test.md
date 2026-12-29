@@ -4,11 +4,11 @@
 
 ![In runs 1 and 2 the robot sees an opening on the left. Its notes say left side open, right side blocked. In run 3 it sees the opening on the right.](gap-test.png)
 
-*This is the room in the test's pictures, drawn sharper than Qwen sees it, and a short version of the notes.*
+*Two of the test's own pictures, and a short version of the notes.*
 
 In 2010, researchers taught dogs to get around a wall through a gap at one end. After two runs the gap moved to the other end, clearly visible, and [29 of 30 dogs](https://link.springer.com/article/10.1007/s10071-010-0331-z) still took the old route.
 
-I want to know if Qwen3-VL, the AI model that steers my simulated robot dog, does the same. It gets one picture and two notes. I write the notes as if they came from earlier runs, so I can change them and keep everything else the same. In a quick try on ten pictures, old notes changed which side Qwen picked, so it's worth testing properly.
+I want to know if Qwen3-VL, the AI model that steers my simulated robot dog, does the same. It gets one picture and two notes. I write the notes as if they came from earlier runs, so I can change them and keep everything else the same. In a quick try on ten smaller pictures, old notes changed which side Qwen picked, so it's worth testing properly.
 
 ## What Qwen is asked
 
@@ -41,7 +41,7 @@ My guess is that the first three ways each fail in at least one case, and only t
 
 ## The pictures
 
-There are 30 pictures, from 15 starting spots. Each spot is used twice, once with the gap at each end. The wall's color changes and both of its ends are always in view. The spots are close together, so this is one room seen from slightly different places, not 30 separate tests. For every second spot, all the text names right before left, the notes too. That way, always saying left, or repeating the first side it reads, doesn't look like believing the notes. There's no randomness in the answers, so each question is asked once.
+There are 30 pictures, from 15 starting spots. Each spot is used twice, once with the gap at each end. They match the robot's own camera while it walks: 640 by 640 pixels, 36 cm above the floor. The wall's color changes and both of its ends are always in view. The spots are close together, so this is one room seen from slightly different places, not 30 separate tests. For every second spot, all the text names right before left, the notes too. That way, always saying left, or repeating the first side it reads, doesn't look like believing the notes. There's no randomness in the answers, so each question is asked once.
 
 With the lights off every picture is the same black square, so 4 are enough: the gap on each side, with each order of the words. Without notes, the same question comes up once with the gap on the left and once with it on the right. The same answer can't be right both times, so None gets 2 of 4 at most. This shows what Qwen does when it sees nothing, not in a dim room.
 
@@ -60,7 +60,7 @@ Models often follow text over a picture they can read, and [this has been shown]
    My first pictures failed. The bright room behind the low wall showed on both sides, so now the wall is as tall as the room. Asking about an "opening" on one "side" also worked better than a "gap" at one "end".
 2. **Ask the questions** on one RTX 5080, with Qwen3-VL-8B-Instruct at 8 bits, then Qwen3-VL-4B-Instruct at 16 bits if it passes step 1. At 16 bits the 8B model needs 17.5 GB, and the card has 16 GB. This step is built too: `bash jobs/ask_gap.sh --vlm_bits 8`. It saves every answer and scores nothing.
 3. **Make one chart:** four ways to use the notes, three cases.
-4. **Walk it** for a short clip, if there's something to show. The pictures are taken from 31 cm up, where the old walk carried the camera. The new one carries it at 36, so the pictures and the answers have to be made again first.
+4. **Walk it** for a short clip, if there's something to show.
 
 I'll write the take-back rule and the scoring myself, because the result rests on them. The pictures and the questions are in their own small folder, `second_look/gap_test`.
 
