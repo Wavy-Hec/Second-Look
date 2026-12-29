@@ -127,7 +127,8 @@ class FakeQwen:
     def sample(self, pictures, prompt, times):
         if "couch" in prompt:
             raise RuntimeError("no couches please")
-        return ['{"target_visible": true, "object_blocking": true, "heading_change": 0}'] * times
+        reply = '{"target_visible": true, "object_blocking": true, "bbox_2d": [400, 300, 600, 500]}'
+        return [reply] * times
 
 
 def test_saves_every_run_and_goes_on_after_a_crash(monkeypatch, tmp_path):
@@ -145,3 +146,20 @@ def test_saves_every_run_and_goes_on_after_a_crash(monkeypatch, tmp_path):
     assert FakeQwen.seeds == [7, 7]
     assert (tmp_path / "chair_05.mp4").stat().st_size > 1000
     assert not (tmp_path / "couch_01.mp4").exists()
+
+
+def test_one_question_has_no_words_to_steer_by(monkeypatch, capsys):
+    monkeypatch.setattr(
+        "sys.argv", ["evaluate", "--navigator", "one_question", "--steer_by", "word"]
+    )
+    with pytest.raises(SystemExit):
+        evaluate.parse_args()
+    assert "step by step" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", evaluate.OPTIONS)
+def test_every_navigator_can_be_built_from_the_command_line(name, monkeypatch):
+    monkeypatch.setattr(evaluate, "Qwen", FakeQwen)
+    monkeypatch.setattr("sys.argv", ["evaluate", "--navigator", name])
+    navigator = evaluate.build_navigator(evaluate.parse_args())
+    assert (navigator is None) == (name == "straight")

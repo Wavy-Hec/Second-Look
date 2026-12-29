@@ -58,16 +58,17 @@ def read_word(reply, key, turns):
         return turns[match[1].lower()] if match else None
 
 
-def read_close(reply):
-    """Whether the target is close, going by its box."""
+def read_box(reply):
+    """The left, top, right and bottom edge of the box around the target, from 0 to 1000."""
     try:
-        _, _, _, bottom = map(int, json.loads(reply)["bbox_2d"])
+        left, top, right, bottom = map(int, json.loads(reply)["bbox_2d"])
     except NOT_AS_ASKED:
-        match = re.search(r'"bbox_2d"\s*:\s*\[\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*(\d+)\s*\]', reply)
+        number = r"\s*(\d+)\s*"
+        match = re.search(rf'"bbox_2d"\s*:\s*\[{",".join([number] * 4)}\]', reply)
         if match is None:
             return None
-        bottom = int(match[1])
-    return bottom >= CLOSE
+        left, top, right, bottom = map(int, match.groups())
+    return [left, top, right, bottom]
 
 
 def read_stop(reply):
@@ -80,10 +81,10 @@ def read_stop(reply):
 
 def read_everything(reply):
     """All the answers to the one question that covers everything, or None if any is missing."""
-    view, turn, close = read_view(reply), read_turn(reply), read_close(reply)
-    if view is None or turn is None or close is None:
+    view, turn, box = read_view(reply), read_turn(reply), read_box(reply)
+    if view is None or turn is None or box is None:
         return None
-    return {**view, "turn": turn, "close": close}
+    return {**view, "turn": turn, "box": box}
 
 
 def is_true(value):
@@ -102,7 +103,16 @@ def majority(answers, field):
     return sum(answer[field] for answer in answers) > len(answers) / 2
 
 
+def turn_to(boxes):
+    """The turn toward the middle of the box, the median if there are several, 0 without any."""
+    # How far to the side each middle is, from -1 at the left end of the picture to 1 at the right.
+    # Qwen answers 0, 0, 0, 0 when there's nothing to draw a box around, so empty ones don't count.
+    sides = [(left + right) / 1000 - 1 for left, _, right, _ in boxes if left < right]
+    # The picture is flat and ends at 45 degrees, where the side is as far as the distance ahead.
+    return float(np.degrees(np.arctan(np.median(sides))) / 45) if sides else 0.0
+
+
 def middle_turn(turns):
-    """The median turn, or straight ahead if it's small or there are none."""
+    """The median of the turns Qwen gave, or straight ahead if it's small or there are none."""
     turn = float(np.median(turns)) if turns else 0.0
     return 0.0 if abs(turn) < DEAD_ZONE else turn

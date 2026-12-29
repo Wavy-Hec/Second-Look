@@ -150,7 +150,7 @@ Return only JSON:
 
 BOX = """You are guiding a robot toward the {target}.
 
-The {target} is visible and the path is clear.
+The {target} is visible and the path is {path}.
 
 Locate the {target} in the image and output its bounding box as [x1, y1, x2, y2] \
 in a 0–1000 coordinate grid (top-left origin).
@@ -161,7 +161,7 @@ Return only JSON:
 BOX_HISTORY = """You are guiding a robot toward the {target}.
 
 You will see {n_past} past frame(s) followed by the current frame (the last image).
-The {target} is visible in the current frame and the path is clear.
+The {target} is visible in the current frame and the path is {path}.
 
 Use the history to gauge how the robot has been approaching the {target}, \
 but locate the {target} in the CURRENT frame (the last image).
@@ -172,7 +172,7 @@ Return only JSON:
 
 STOP = """You are guiding a robot toward the {target}.
 
-The {target} is visible and the path is clear.
+The {target} is visible and the path is {path}.
 
 Decide whether the robot should stop now.
 
@@ -186,7 +186,7 @@ Return only JSON:
 STOP_HISTORY = """You are guiding a robot toward the {target}.
 
 You will see {n_past} past frame(s) followed by the current frame (the last image).
-The {target} is visible in the current frame and the path is clear.
+The {target} is visible in the current frame and the path is {path}.
 
 Use the history to estimate how close the robot has been getting to the {target} \
 and decide whether the robot should stop now.

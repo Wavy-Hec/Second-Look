@@ -7,16 +7,28 @@ The rules and numbers between the robot's camera and its final score. How it mov
 Five times a second (`--look_every 0.2`) the simulation waits while Qwen3-VL-8B looks at the camera picture, 320 by 320 pixels, and answers:
 
 1. **Can you see the target, and is something in the way?** Majority of three answers. A tie counts as no, and so does anything the answer leaves out.
-2. **Which way should I turn?** A number from -1 (left) to 1 (right). Median of three. A turn of 1 is 45 degrees, which is where the picture ends, but Qwen isn't told that. Below 0.1 counts as straight on, and the robot keeps the heading it was last given.
-3. **Where is the target in the picture?** Skipped if something is in the way. The robot stops if two of three answers put the bottom of the target in the lowest fifth of the picture.
+2. **Where is the target in the picture?** Three boxes around it.
 
-It walks at 1 m/s. With something in the way it slows down the more it turns, to 0.35 m/s at the sharpest. Qwen is told that the way is blocked, but question 2 still asks for a turn toward the middle of the target. **Nothing asks it to go around.**
+The boxes decide two things:
 
-Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target, question 2 as straight on, and question 3 as don't stop.
+- **Which way to turn.** Toward the middle of the box, the median of three. The picture covers 45 degrees to each side, so a place in the picture is an exact angle.
+- **When to stop.** When two of the three boxes reach into the lowest fifth of the picture.
+
+It walks at 1 m/s. With something in the way it slows down the more it turns, to 0.35 m/s at the edge of the picture. **Nothing asks Qwen to go around things.** It's told that the path is blocked, but the robot still turns toward the target.
+
+Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target. Without a box the robot keeps going the way it was last told.
 
 Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), which is why most questions are asked three times. The randomness starts over in every room (`--seed 0`). Squeezing the model with `--vlm_bits 8` or `4` can change its answers, so only compare runs with the same setting.
 
-## Six ways to steer
+## Other ways to turn and stop
+
+Before, Qwen gave the turn itself. It's much better at saying where something is than which way to turn, so now the code works it out. The old ways are still there to compare with:
+
+- `--steer_by number` asks Qwen for a turn from -1 (left) to 1 (right). A turn of 1 is 45 degrees, but Qwen isn't told that. Median of three. Below 0.1 counts as straight on, and the robot keeps the heading it was last given.
+- `--steer_by word` asks for one of five words. Left and right count as 0.5, the slight ones as 0.15.
+- `--stop_by question` asks whether to stop, and tells Qwen that means within about 1 meter.
+
+## Six ways to look and remember
 
 They all use the same camera and the same walk. `--navigator` picks one.
 
@@ -24,18 +36,14 @@ They all use the same camera and the same walk. `--navigator` picks one.
 |---|---|---|---|
 | `one_question` | Nothing. Asks everything at once | Stops | `huggingface` |
 | `one_question_history` | The last 4 pictures | Stops | `history_single` |
-| `three_questions` | Nothing. Asks the three questions above | Stops | `twopass` |
-| `three_questions_history` | The last 4 pictures | Stops | `history` |
+| `step_by_step` | Nothing. Asks the two questions above | Stops | `twopass` |
+| `step_by_step_history` | The last 4 pictures | Stops | `history` |
 | `search_pictures` | The last 4 pictures without the target | Looks around | `search` |
 | `search_notes` (default) | Notes on where it has looked and where it last saw the target | Looks around | `search_structured` |
 
-- With `one_question`, the robot stops if no answer can be read, and it can stop with something in the way.
-- With `three_questions_history`, question 2 still gets only the current picture.
+- With `one_question`, an answer only counts if every part of it can be read.
 - `--history_size` changes the 4. For `search_pictures` it counts the current picture too.
-- `--turn_words` asks question 2 for one of five words. Left and right count as 0.5, the slight ones as 0.15.
-- `--ask_stop` asks whether to stop, and tells Qwen that means within about 1 meter. Otherwise question 3 decides.
-
-The last two only work with navigators that ask three questions.
+- `--steer_by word` and `--stop_by question` need a navigator that asks step by step. That's all but the first two.
 
 ## When it's searching
 
