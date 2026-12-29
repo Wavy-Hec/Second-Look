@@ -70,4 +70,4 @@ The policy in `models/` took 49 minutes on 4 CPU cores without a GPU. That was w
 
 ## The old walk
 
-The policy before this one set the motors' force directly and earned next to nothing for lifting its feet, so they came up 2 cm. It turned as fast as it was told, but it fell over in 5 of 6 tries when it was told to face backwards. That's why it couldn't look behind itself. The new one didn't fall in any of the 6. It's still in commit [`79842c0`](https://github.com/Wavy-Hec/Second-Look/tree/79842c0).
+The policy before this one set the motors' force directly and earned next to nothing for lifting its feet, so they came up 2 cm. It turned as fast as it was told, but it fell over in 5 of 6 tries when it was told to face backwards. That's why it couldn't look behind itself. The new one didn't fall in any of the 6. The old one is still in commit [`79842c0`](https://github.com/Wavy-Hec/Second-Look/tree/79842c0).
