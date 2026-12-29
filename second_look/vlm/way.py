@@ -41,7 +41,11 @@ def turn_around(boxes, things, nose_down=0.0, going=None):
     if box is None:
         return None
     goal, target = side_of(box), place(box, nose_down)
-    others = [place(thing, nose_down) for thing in things if overlap(thing, box) < SAME]
+    others = [
+        place(thing, nose_down)
+        for thing in things
+        if overlap(thing, box) < SAME and not fills_view(thing)
+    ]
     in_front = [thing for thing in others if thing and (not target or thing.ahead < target.ahead)]
 
     # A way is a spot in the picture, from -1 at the left end to 1 at the right. That's also how far
@@ -76,6 +80,15 @@ def side_of(box):
     """How far to the side a box is, from -1 at the left end of the picture to 1 at the right."""
     left, _, right, _ = box
     return (left + right) / 1000 - 1
+
+
+def fills_view(box):
+    """Whether a box goes from the left end of the picture to the right, and up to the top.
+
+    Nothing could be seen past a thing like that. So if Qwen sees the target, the box is wrong.
+    """
+    left, top, right, _ = box
+    return left < 10 and top < 10 and right > 990
 
 
 def overlap(box, other):

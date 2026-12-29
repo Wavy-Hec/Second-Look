@@ -28,7 +28,10 @@ Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), w
 This is `--steer_by map`, the default. The code makes a small map of the floor from the boxes, new at every look:
 
 1. **Where a thing stands.** A box ends where the thing meets the floor, so the lower it ends, the nearer the thing is. The camera is 36 cm above the floor. When it's level, the bottom of the picture is 36 cm away, and halfway down to there is 72 cm. The robot's nose tips up and down by a few degrees while it walks, and the code makes up for that, because a tip of 4.5 degrees would turn 2 m into 3.6 m. A real robot has a sensor for it. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
-2. **What could be in the way.** Only things that are nearer than the target. One of the three lists is enough for a thing to count. The target is in those lists too. A box counts as the target when the part it shares with the target's box is at least half of all that the two cover together.
+2. **What could be in the way.** Only things that are nearer than the target.
+   - One of the three lists is enough for a thing to count. A detour around nothing costs a few steps, but a thing that's missed can end the run.
+   - A box from the left end of the picture to the right and up to the top (within 1%) doesn't count. Nothing could be seen past a thing like that, so it can't be right while Qwen sees the target.
+   - The target is in those lists too. A box counts as the target when the part it shares with the target's box is at least half of all that the two cover together.
 3. **Which ways there are.** Straight to the target, or past the left or right edge of any thing, with 50 cm to spare. The robot itself reaches 22 cm to each side.
 4. **Which one it takes.** Straight to the target if that stays 50 cm clear of everything. If it doesn't, the clear way closest to where it was already going, so it doesn't change sides whenever a box wobbles. At the first look, that's the clear way closest to the target. "Closest" is measured across the picture, not in degrees. That counts a sharp turn as farther off, so the robot prefers the side it already faces.
 
