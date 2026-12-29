@@ -9,7 +9,8 @@ NOTES = """# chair_02
 - Target type: `chair`
 - Target body name: `chair_target`
 - Distance bucket: `near`
-- Difficulty: `easy`
+- Difficulty: `hard`
+- Obstructor: `trash_can` at `x=3.56, y=-1.06`
 """
 
 
@@ -38,6 +39,13 @@ def test_reads_the_target_from_the_notes():
     assert rooms.read_room("chair_02") == {
         "target_type": "chair",
         "target_body_name": "chair_target",
-        "difficulty": "easy",
+        "difficulty": "hard",
         "start_distance": "near",
+        "in_the_way": "trash_can",
     }
+
+
+def test_knows_when_nothing_is_in_the_way():
+    notes = NOTES.replace("`trash_can` at `x=3.56, y=-1.06`", "none")
+    (rooms.FOLDER / "scenarios/chair_02/scenario.md").write_text(notes)
+    assert rooms.read_room("chair_02")["in_the_way"] == "nothing"

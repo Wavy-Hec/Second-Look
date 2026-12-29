@@ -1,5 +1,6 @@
 #!/bin/bash
-# One-time setup on your own computer, which needs an NVIDIA GPU and Linux, or Ubuntu inside Windows:
+# One-time setup on your own computer. It needs Ubuntu, on its own or inside Windows, and only Qwen
+# needs an NVIDIA GPU:
 #   bash setup.sh
 set -e
 cd "$(dirname "$0")"

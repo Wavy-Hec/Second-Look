@@ -16,7 +16,7 @@ A heading becomes a turning rate: three times how far off it is, up to 86 degree
 
 ## How it learned
 
-2,048 robots practice at once on empty ground, each with its own order: a speed from -0.3 to 1.2 m/s and a turning rate up to 86 degrees a second. 22% of them go straight and 12% stand still. They get a new order every 5 seconds or so, and every 4 seconds a shove that changes their speed by up to 0.6 m/s.
+2,048 robots practice at once on empty ground, each with its own order: a speed from -0.3 to 1.2 m/s and a turning rate up to 86 degrees a second. 22% of them go straight and 12% stand still. They get a new order every 5 seconds or so, and every 4 seconds a shove that changes their speed by up to 0.6 m/s in each of two directions.
 
 A robot has fallen when its body is below 17 cm or leans more than 51 degrees. Then it starts over, facing another way and a bit off balance.
 
@@ -70,4 +70,4 @@ The policy in `models/` took 49 minutes on 4 CPU cores without a GPU. That was w
 
 ## The old walk
 
-The policy before this one set the motors' force directly and earned next to nothing for lifting its feet, so they came up 2 cm. It turned as fast as it was told, but it fell over in 5 of 6 tries when it was told to face backwards. That's why it couldn't look behind itself. It's still in commit [`79842c0`](https://github.com/Wavy-Hec/Second-Look/tree/79842c0).
+The policy before this one set the motors' force directly and earned next to nothing for lifting its feet, so they came up 2 cm. It turned as fast as it was told, but it fell over in 5 of 6 tries when it was told to face backwards. That's why it couldn't look behind itself. The new one didn't fall in any of the 6. It's still in commit [`79842c0`](https://github.com/Wavy-Hec/Second-Look/tree/79842c0).

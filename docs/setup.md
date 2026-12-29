@@ -25,8 +25,10 @@ bash jobs/get_rooms.sh
 
 Then start the same scripts with `sbatch` instead of `bash`. They ask for one GPU on the `kimq` partition, and logs go to `logs/`. I haven't run this version on the cluster yet.
 
-## Problems I ran into
+## When something doesn't work
 
+- **No GPU was found.** Type `nvidia-smi`. If it doesn't show your GPU, the NVIDIA driver is missing. On plain Ubuntu, `sudo ubuntu-drivers install` gets it, and then you restart. Inside Windows the driver goes into Windows and [never into Ubuntu](https://docs.nvidia.com/cuda/wsl-user-guide/index.html), where it would replace the one that comes from Windows. After that, type `wsl --shutdown` in PowerShell and open Ubuntu again.
+- **Not enough space.** Qwen is kept in `~/.cache/huggingface`, outside this folder, so it's only downloaded once. To get its 17.5 GB back, delete it there.
 - **Drawing without a screen** needs `MUJOCO_GL`. `jobs/env.sh` sets it to `egl` on the cluster and to `osmesa` elsewhere, which is slower but doesn't depend on the graphics driver. Inside conda, OSMesa fails because conda's C++ library is too old for it.
 - **Another version of MuJoCo** can change the pictures and the physics a little. Stay on the one in `requirements.txt` within one set of results.
 
