@@ -27,17 +27,17 @@ Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), w
 
 This is `--steer_by map`, the default. The code makes a small map of the floor from the boxes, new at every look:
 
-1. **Where a thing stands.** A box ends where the thing meets the floor, so the lower it ends, the nearer the thing is. The camera is 36 cm above the floor. When it's level, the bottom of the picture is 36 cm away, and halfway down to there is 72 cm. The robot's nose tips up and down by a few degrees while it walks, and the code makes up for that, because a tip of 4.5 degrees can turn 1.7 m into 4 m. A real robot has a sensor for it. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
+1. **Where a thing stands.** A box ends where the thing meets the floor, so the lower it ends, the nearer the thing is. The camera is 36 cm above the floor. When it's level, the bottom of the picture is 36 cm away, and halfway down to there is 72 cm. The robot's nose tips up and down by a few degrees while it walks, and the code makes up for that, because a tip of 4.5 degrees would turn 2 m into 3.6 m. A real robot has a sensor for it. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
 2. **What could be in the way.** Only things that are nearer than the target. One of the three lists is enough for a thing to count. The target is in those lists too. A box counts as the target when the part it shares with the target's box is at least half of all that the two cover together.
 3. **Which ways there are.** Straight to the target, or past the left or right edge of any thing, with 50 cm to spare. The robot itself reaches 22 cm to each side.
-4. **Which one it takes.** Straight to the target if that stays 50 cm clear of everything. If it doesn't, the clear way closest to where it was already going, so it doesn't change sides whenever a box wobbles. At the first look, that's the clear way closest to the target. "Closest" is measured across the picture, not in degrees.
+4. **Which one it takes.** Straight to the target if that stays 50 cm clear of everything. If it doesn't, the clear way closest to where it was already going, so it doesn't change sides whenever a box wobbles. At the first look, that's the clear way closest to the target. "Closest" is measured across the picture, not in degrees. That counts a sharp turn as farther off, so the robot prefers the side it already faces.
 
 The picture ends at 45 degrees to each side, but it's flat, so halfway to its edge is 27 degrees, not 22.5. All angles are from the camera, which is 32 cm in front of the robot's middle. So with a target that's close and off to the side, the robot turns a few degrees too far.
 
 What it can't do:
 
 - It forgets a thing as soon as that leaves the picture, even if the robot is still next to it. The 50 cm have to be enough for that. Past something wider than about a meter they sometimes aren't, and the robot turns back too early and bumps into it. The 60 rooms only have small things in the way.
-- It's only used while the target is in view, not when the robot is searching.
+- It's only used while the target is in view, not when the robot is searching. Right in front of something wide, the way around can turn the robot so far that the target leaves the picture. Then it turns back and can walk into the thing.
 - It can't tell a rug from a thing that stands in the way. Question 3 tells Qwen to leave out rugs, but now and then it lists one anyway, and then the robot goes around it. None of the 60 rooms has one.
 
 ## Other ways to turn and stop
