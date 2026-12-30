@@ -14,9 +14,9 @@ A robot that keeps notes might do the same when somebody moves something, unless
 
 ## How the robot works
 
-<img src="docs/find-the-chair.webp" width="100%" alt="The robot dog sees a chair across the room, walks over to it and stops. Next to it are Qwen's answers and the robot's view, where a yellow box follows the chair.">
+<img src="docs/find-the-chair.webp" width="100%" alt="The robot dog sees a chair across the room, with a cardboard box in the way. It walks around the box to the chair and stops. Next to it are the robot's view with Qwen's boxes and a small map made from them.">
 
-*Here Qwen steers on its own, and it drew the yellow box around the chair. I cut out the waiting, about a minute a look on a computer without a GPU. I made this room for the clip.*
+*Here Qwen steers on its own. It drew the yellow box around the chair and the white ones around everything else, and the blue arrow is the way the robot takes. I cut out the waiting, about 3 minutes a look on a computer without a GPU. I made this room for the clip and improved the rules in it, so other rooms may go worse.*
 
 **Qwen3-VL steers.** It looks through the robot's camera, says if it can see the chair, and draws a box around it and around everything else on the floor. From the boxes the code works out what stands where, so the robot can go around what's in the way. All the rules between the camera and the score are in [docs/rules.md](docs/rules.md). I haven't measured yet how often the robot reaches the chair.
 
