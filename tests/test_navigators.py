@@ -51,9 +51,24 @@ class FakeQwen:
         return [json.dumps(reply)] * times
 
 
+class ThreeLists(FakeQwen):
+    """Gives these three lists of boxes when it's asked for everything on the floor."""
+
+    def __init__(self, *lists):
+        super().__init__()
+        self.lists = lists
+
+    def sample(self, images, prompt, times):
+        if prompt != THINGS:
+            return super().sample(images, prompt, times)
+        return [json.dumps([{"bbox_2d": box} for box in boxes]) for boxes in self.lists]
+
+
 CLOSE_BOX = (400, 300, 600, 900)  # down to the lowest fifth of the picture
 FAR_RIGHT = (900, 400, 1000, 500)
 IN_THE_WAY = (400, 400, 600, 600)  # straight ahead, 1.8 m away and 0.72 m wide
+WALLS = (0, 0, 1000, 676)  # around the walls of the room. In a real run, one of three lists had it
+ON_THE_LEFT, ON_THE_RIGHT = (0, 400, 700, 676), (300, 400, 1000, 676)
 
 
 def start(kind, qwen, **options):
@@ -209,13 +224,21 @@ def test_walks_straight_at_it_when_only_the_box_of_the_target_counts(kind):
 
 
 @pytest.mark.parametrize("kind", EVERY_KIND)
-def test_keeps_clear_of_a_thing_that_only_one_answer_has(kind):
-    class SeesItOnce(FakeQwen):
-        def sample(self, images, prompt, times):
-            answers = super().sample(images, prompt, times)
-            return ["[]", *answers[1:2], "[]"] if prompt == THINGS else answers
+@pytest.mark.parametrize("odd_one", [0, 1, 2])
+@pytest.mark.parametrize("usual", [[], [IN_THE_WAY]])
+@pytest.mark.parametrize("other", [[], [WALLS], [ON_THE_LEFT], [ON_THE_RIGHT]])
+def test_one_list_of_three_can_not_decide(kind, odd_one, usual, other):
+    lists = [usual, usual, usual]
+    without_it = look(start(kind, ThreeLists(*lists)))
+    lists[odd_one] = other
+    assert look(start(kind, ThreeLists(*lists))) == without_it
 
-    assert look(start(kind, SeesItOnce(things=[IN_THE_WAY]))).heading != 0
+
+@pytest.mark.parametrize("kind", EVERY_KIND)
+def test_a_list_that_can_not_be_read_counts_as_an_empty_floor(kind):
+    unreadable, thing = ["not a box"], [IN_THE_WAY]
+    assert look(start(kind, ThreeLists(unreadable, thing, thing))).heading != 0
+    assert look(start(kind, ThreeLists(unreadable, unreadable, thing))).heading == 0
 
 
 def test_never_walks_backwards_however_sharp_the_turn():

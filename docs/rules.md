@@ -19,21 +19,19 @@ The boxes decide two things:
 
 It walks at 1 m/s. When it goes around something it slows down the more it turns, to 0.35 m/s at 45 degrees.
 
-Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target, and question 3 as an empty floor. A box without any width, such as 0, 0, 0, 0, doesn't count for the turn. Without a box the robot keeps going the way it was last told.
+Answers that can't be read are thrown out. With none left, question 1 counts as not seeing the target. A list for question 3 that can't be read counts as an empty floor. A box without any width, such as 0, 0, 0, 0, doesn't count for the turn. Without a box the robot keeps going the way it was last told.
 
 Qwen's answers vary (temperature 1, top-p 0.95, top-k 20, at most 512 tokens), which is why most questions are asked three times. The randomness starts over in every room (`--seed 0`). Squeezing the model with `--vlm_bits 8` or `4` can change its answers, so only compare runs with the same setting.
 
 ## How it goes around things
 
-This is `--steer_by map`, the default. The code makes a small map of the floor from the boxes, new at every look:
+This is `--steer_by map`, the default. At every look, the code turns each of the three lists into a small map of the floor:
 
 1. **Where a thing stands.** A box ends where the thing meets the floor, so the lower it ends, the nearer the thing is. The camera is 36 cm above the floor. When it's level, the bottom of the picture is 36 cm away, and halfway down to there is 72 cm. The robot's nose tips up and down by a few degrees while it walks, and the code makes up for that, because a tip of 4.5 degrees would turn 2 m into 3.6 m. A real robot has a sensor for it. The left and right side of the box say how far the thing reaches to each side. Boxes that end higher up than 7 m away are left out.
-2. **What could be in the way.** Only things that are nearer than the target.
-   - One of the three lists is enough for a thing to count. A detour around nothing costs a few steps, but a thing that's missed can end the run.
-   - A box from the left end of the picture to the right end and up to the top (within 1%) doesn't count. Qwen once drew one that fits the walls of the room, and the map took them for a wall right in front of the robot. A solid thing that big would hide the target.
-   - The target is in those lists too. A box counts as the target when the part it shares with the target's box is at least half of all that the two cover together.
+2. **What could be in the way.** Only things that are nearer than the target. The target is in the list too. A box counts as the target when the part it shares with the target's box is at least half of all that the two cover together.
 3. **Which ways there are.** Straight to the target, or past the left or right edge of any thing, with 50 cm to spare. The robot itself reaches 22 cm to each side.
 4. **Which one it takes.** Straight to the target if that stays 50 cm clear of everything. If it doesn't, the clear way closest to where it was already going, so it doesn't change sides whenever a box wobbles. At the first look, that's the clear way closest to the target. "Closest" is measured across the picture, not in degrees. That counts a sharp turn as farther off, so the robot prefers the side it already faces.
+5. **The middle one of the three.** Each list gives a way, and the robot takes the one in the middle, so one bad list can't decide. In three real runs, half of what only one list had was a rug, a window, a painting or the walls.
 
 The picture ends at 45 degrees to each side, but it's flat, so halfway to its edge is 27 degrees, not 22.5. All angles are from the camera, which is 32 cm in front of the robot's middle. So with a target that's close and off to the side, the robot turns a few degrees too far.
 
@@ -41,7 +39,8 @@ What it can't do:
 
 - It forgets a thing as soon as that leaves the picture, even if the robot is still next to it. The 50 cm have to be enough for that. Past something wider than about a meter they sometimes aren't, and the robot turns back too early and bumps into it. The 60 rooms only have small things in the way.
 - It's only used while the target is in view, not when the robot is searching. Right in front of something wide, the way around can turn the robot so far that the target leaves the picture. Then it stops there, or it starts to search and can walk into the thing, depending on the navigator.
-- It can't tell a rug from a thing that stands in the way. Question 3 tells Qwen to leave out rugs, but now and then it lists one anyway, and then the robot goes around it. None of the 60 rooms has one.
+- It can't tell a rug from a thing that stands in the way. Question 3 tells Qwen to leave out rugs, but if two lists have one anyway, the robot goes around it. None of the 60 rooms has one.
+- If one list misses a thing and the other two pass it on different sides, the middle way leads straight at it until the next look.
 
 ## Other ways to turn and stop
 
@@ -77,7 +76,7 @@ They all use the same camera and the same walk. `--navigator` picks one.
 
 The robot keeps walking at 0.3 m/s and turns the way Qwen says. After 30 looks in a row without the target (`--max_search_looks`) it stops.
 
-It doesn't search when it has just stopped at the target. With the camera almost under a chair's seat, Qwen may not see a chair anymore, and a search would walk the robot into it. That happened in a run with a look only every 0.4 seconds. So the robot stays where it is until it sees the target again. If what it stopped at wasn't the target, the run ends as `stopped too far away`.
+It doesn't search when it has just stopped at the target. With the camera almost under a chair's seat, Qwen may not see a chair anymore, and a search would walk the robot into it. That happened in a run with a look only every 0.4 seconds. So the robot stays where it is until it sees the target again. If what it stopped at wasn't the target, that mostly ends the run as `stopped too far away`, even if a search could still have found the target.
 
 **`search_pictures`** asks once for one of five turns: 13.5 degrees, 4.5 degrees or none, to either side. The turns add up to half a circle at most. It forgets the pictures once it sees the target again.
 

@@ -105,14 +105,13 @@ class Navigator:
             straight, going = turn, None
             if self.last_heading is not None:
                 going = turn_for(wrap(self.last_heading - heading))
-            turn = way.turn_around(boxes, self.ask_things(picture), self.nose_down, going)
+            # Each of the three lists makes its own map and gives its own turn. The middle one
+            # counts, so one bad list can't decide.
+            lists = self.ask([picture], prompts.THINGS, replies.read_boxes)
+            turns = [way.turn_around(boxes, things, self.nose_down, going) for things in lists]
+            turn = float(np.median(turns))
             blocked = turn != straight  # going by the map, whatever Qwen said about the path
         return self.steer(turn, blocked, heading)
-
-    def ask_things(self, picture):
-        """Boxes around everything on the floor. One answer is enough for a thing to count."""
-        answers = self.ask([picture], prompts.THINGS, replies.read_boxes)
-        return [box for boxes in answers for box in boxes]
 
     def steer(self, turn, blocked, heading):
         """Walk toward the target, slower on a turn when something is in the way."""
