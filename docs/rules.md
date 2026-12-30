@@ -31,7 +31,7 @@ This is `--steer_by map`, the default. At every look, the code turns each of the
 2. **What could be in the way.** Only things that are nearer than the target. The target is in the list too. A box counts as the target when the part it shares with the target's box is at least half of all that the two cover together.
 3. **Which ways there are.** Straight to the target, or past the left or right edge of any thing, with 50 cm to spare. The robot itself reaches 22 cm to each side.
 4. **Which one it takes.** Straight to the target if that stays 50 cm clear of everything. If it doesn't, the clear way closest to where it was already going, so it doesn't change sides whenever a box wobbles. At the first look, that's the clear way closest to the target. "Closest" is measured across the picture, not in degrees. That counts a sharp turn as farther off, so the robot prefers the side it already faces.
-5. **The middle one of the three.** Each list gives a way, and the robot takes the one in the middle, so one bad list can't decide. In three real runs, half of what only one list had was a rug, a window, a painting or the walls.
+5. **The middle one of the three.** Each list gives a way, and the robot takes the one in the middle, so one bad list can't decide. In four real runs, more than half of what only one list had was nothing to go around: a rug, a window, a painting, the walls, or even the whole floor.
 
 The picture ends at 45 degrees to each side, but it's flat, so halfway to its edge is 27 degrees, not 22.5. All angles are from the camera, which is 32 cm in front of the robot's middle. So with a target that's close and off to the side, the robot turns a few degrees too far.
 
